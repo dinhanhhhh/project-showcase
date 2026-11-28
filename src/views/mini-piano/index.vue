@@ -697,54 +697,59 @@ onUnmounted(() => {
 <style scoped>
 .piano-page {
   min-height: 100dvh;
+  width: 100%;
+  overflow-x: clip;
   background: var(--bg);
   color: var(--text);
-  padding: 1.25rem;
+  padding: 0.75rem 1.1rem 1rem;
   font-family: 'Inter', sans-serif;
 }
 
 .piano-shell {
-  max-width: 1020px;
+  max-width: 1120px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 0.65rem;
 }
 
 .piano-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.75rem;
   flex-wrap: wrap;
 }
 
 .back-btn {
-  padding: 0.5rem 0.95rem;
+  padding: 0.44rem 0.85rem;
   border-radius: 12px;
   background: var(--bg-card);
   border: 1px solid var(--outline);
   color: var(--primary);
   text-decoration: none;
   font-weight: 600;
-  font-size: 0.86rem;
+  font-size: 0.84rem;
+  flex-shrink: 0;
 }
 
 .title-block {
   text-align: center;
   flex: 1;
+  min-width: 0;
 }
 
 .title-block h1 {
   font-family: 'Manrope', sans-serif;
-  font-size: clamp(1.35rem, 2.8vw, 1.9rem);
+  font-size: clamp(1.25rem, 2.5vw, 1.68rem);
   font-weight: 800;
+  line-height: 1.15;
 }
 
 .title-block p {
-  font-size: 0.84rem;
+  font-size: 0.78rem;
   color: var(--text-dim);
-  margin-top: 0.2rem;
+  margin-top: 0.1rem;
 }
 
 kbd {
@@ -839,10 +844,10 @@ kbd {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.85rem;
+  gap: 0.65rem;
   flex-wrap: wrap;
-  padding: 0.85rem 1.2rem;
-  border-radius: 16px;
+  padding: 0.5rem 0.95rem;
+  border-radius: 14px;
   background: var(--bg-card);
   border: 1px solid var(--outline-strong);
 }
@@ -851,19 +856,19 @@ kbd {
   display: flex;
   flex-direction: column;
   align-items: center;
-  min-width: 72px;
+  min-width: 66px;
 }
 
 .ch-stat span {
-  font-size: 0.66rem;
-  letter-spacing: 1.2px;
+  font-size: 0.64rem;
+  letter-spacing: 1px;
   color: var(--text-dim);
   font-weight: 700;
 }
 
 .ch-stat strong {
   font-family: 'Manrope', sans-serif;
-  font-size: 1.25rem;
+  font-size: 1.08rem;
 }
 
 .ch-stat strong.neon {
@@ -878,18 +883,18 @@ kbd {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.75rem;
   flex-wrap: wrap;
-  padding: 1rem 1.25rem;
-  border-radius: 16px;
+  padding: 0.6rem 1rem;
+  border-radius: 14px;
   background: var(--primary-soft);
   border: 1px solid var(--primary);
 }
 
 .challenge-win p {
-  font-size: 0.85rem;
+  font-size: 0.82rem;
   color: var(--text-dim);
-  margin-top: 0.2rem;
+  margin-top: 0.12rem;
 }
 
 .win-actions {
@@ -899,19 +904,20 @@ kbd {
 
 .synth-hud {
   display: grid;
-  grid-template-columns: 0.82fr 1.18fr;
-  gap: 1rem;
+  grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+  gap: 0.75rem;
 }
 
 .now-playing,
 .song-trainer {
   background: var(--bg-card);
   border: 1px solid var(--outline);
-  border-radius: 20px;
-  padding: 1.1rem;
+  border-radius: 16px;
+  padding: 0.78rem 0.95rem;
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
+  gap: 0.45rem;
+  min-width: 0;
 }
 
 .hud-label {
@@ -1092,7 +1098,7 @@ kbd {
 
   .synth-hud {
     order: 5;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.65rem;
   }
 
@@ -1133,9 +1139,9 @@ kbd {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0.55rem;
-  padding: 0.7rem 0.95rem;
-  border-radius: 14px;
+  gap: 0.45rem;
+  padding: 0.45rem 0.8rem;
+  border-radius: 13px;
   background: var(--bg-card);
   border: 1px solid var(--outline);
 }

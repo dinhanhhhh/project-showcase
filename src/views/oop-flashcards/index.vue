@@ -400,395 +400,401 @@ onUnmounted(() => {
         </button>
       </header>
 
-      <div class="mode-toggle-bar">
-        <div
-          class="study-switch"
-          role="group"
-          aria-label="Chọn chế độ học"
-        >
-          <button
-            type="button"
-            :class="{ active: studyMode === 'flashcard' }"
-            @click="switchStudyMode('flashcard')"
-          >
-            🎴 Thẻ lật
-          </button>
-          <button
-            type="button"
-            :class="{ active: studyMode === 'quiz' }"
-            @click="switchStudyMode('quiz')"
-          >
-            ⚡ Quiz nhanh
-          </button>
-        </div>
-
-        <div class="quiz-best-pill">
-          🏆 Kỷ lục Quiz: <strong>{{ store.bestQuizPercent }}%</strong>
-          <span>({{ store.quizzesCompleted }} lượt)</span>
-        </div>
-      </div>
-
-      <section class="group-progress-grid">
-        <div
-          v-for="group in groupProgress"
-          :key="group.id"
-          class="group-card"
-        >
-          <div class="group-head">
-            <span class="group-name">{{ group.title }}</span>
-            <strong class="group-ratio">{{ group.mastered }}/{{ group.total }}</strong>
-          </div>
-          <div class="group-bar-track">
+      <div class="study-workspace">
+        <aside class="study-sidebar">
+          <div class="mode-toggle-bar">
             <div
-              class="group-bar-fill"
-              :style="{ width: `${group.percent}%` }"
+              class="study-switch"
+              role="group"
+              aria-label="Chọn chế độ học"
+            >
+              <button
+                type="button"
+                :class="{ active: studyMode === 'flashcard' }"
+                @click="switchStudyMode('flashcard')"
+              >
+                🎴 Thẻ lật
+              </button>
+              <button
+                type="button"
+                :class="{ active: studyMode === 'quiz' }"
+                @click="switchStudyMode('quiz')"
+              >
+                ⚡ Quiz nhanh
+              </button>
+            </div>
+
+            <div class="quiz-best-pill">
+              🏆 Kỷ lục Quiz: <strong>{{ store.bestQuizPercent }}%</strong>
+              <span>({{ store.quizzesCompleted }} lượt)</span>
+            </div>
+          </div>
+
+          <section class="stats-row">
+            <div class="stat-pill stat-know">
+              <span class="stat-num">{{ studyMode === 'quiz' ? quizCorrect : sessionKnown }}</span>
+              <span class="stat-lbl">{{ studyMode === 'quiz' ? 'Đúng' : 'Đã biết' }}</span>
+            </div>
+            <div class="stat-pill stat-nope">
+              <span class="stat-num">{{ studyMode === 'quiz' ? unmasteredCount : sessionNope }}</span>
+              <span class="stat-lbl">{{ studyMode === 'quiz' ? 'Chưa thuộc' : 'Cần ôn' }}</span>
+            </div>
+            <div class="stat-pill stat-left">
+              <span class="stat-num">
+                {{
+                  studyMode === 'quiz'
+                    ? Math.max(0, quizQuestions.length - quizIndex - (quizDone ? 1 : 0))
+                    : remainingCount
+                }}
+              </span>
+              <span class="stat-lbl">Còn lại</span>
+            </div>
+          </section>
+
+          <div class="progress-track">
+            <div
+              class="progress-bar"
+              :style="{ width: `${progressPercent}%` }"
             />
           </div>
-        </div>
-      </section>
 
-      <section class="stats-row">
-        <div class="stat-pill stat-know">
-          <span class="stat-num">{{ studyMode === 'quiz' ? quizCorrect : sessionKnown }}</span>
-          <span class="stat-lbl">{{ studyMode === 'quiz' ? 'Đúng' : 'Đã biết' }}</span>
-        </div>
-        <div class="stat-pill stat-nope">
-          <span class="stat-num">{{ studyMode === 'quiz' ? unmasteredCount : sessionNope }}</span>
-          <span class="stat-lbl">{{ studyMode === 'quiz' ? 'Chưa thuộc' : 'Cần ôn' }}</span>
-        </div>
-        <div class="stat-pill stat-left">
-          <span class="stat-num">
-            {{
-              studyMode === 'quiz'
-                ? Math.max(0, quizQuestions.length - quizIndex - (quizDone ? 1 : 0))
-                : remainingCount
-            }}
-          </span>
-          <span class="stat-lbl">Còn lại</span>
-        </div>
-      </section>
-
-      <div class="progress-track">
-        <div
-          class="progress-bar"
-          :style="{ width: `${progressPercent}%` }"
-        />
-      </div>
-
-      <section class="filter-controls">
-        <div class="card-search">
-          <span>🔍</span>
-          <input
-            v-model="searchKeyword"
-            type="search"
-            placeholder="Lọc nhanh theo từ khóa (vd: SOLID, static, interface)..."
-            @input="rebuildDeck(false)"
-          >
-        </div>
-        <div class="topic-bar">
-          <button
-            type="button"
-            class="topic-pill"
-            :class="{ active: store.selectedTopic === 'all' }"
-            @click="selectTopic('all')"
-          >
-            Tất cả ({{ OOP_FLASHCARDS.length }})
-          </button>
-
-          <button
-            type="button"
-            class="topic-pill topic-unmastered"
-            :class="{ active: store.selectedTopic === 'unmastered' }"
-            @click="selectTopic('unmastered')"
-          >
-            🎯 Chưa thuộc ({{ unmasteredCount }})
-          </button>
-
-          <button
-            v-if="store.reviewIds.length > 0"
-            type="button"
-            class="topic-pill topic-review"
-            :class="{ active: store.selectedTopic === 'review' }"
-            @click="selectTopic('review')"
-          >
-            ⚡ Cần ôn ({{ store.reviewIds.length }})
-          </button>
-
-          <button
-            v-for="topic in OOP_TOPICS"
-            :key="topic.id"
-            type="button"
-            class="topic-pill"
-            :class="{ active: store.selectedTopic === topic.id }"
-            @click="selectTopic(topic.id)"
-          >
-            {{ topic.title }} ({{ countByTopic(topic.id) }})
-          </button>
-        </div>
-
-        <div
-          class="difficulty-bar"
-          role="group"
-          aria-label="Lọc theo độ khó"
-        >
-          <button
-            v-for="diff in DIFFICULTY_OPTIONS"
-            :key="diff.id"
-            type="button"
-            class="topic-pill diff-pill"
-            :class="{ active: selectedDifficulty === diff.id }"
-            @click="selectDifficulty(diff.id)"
-          >
-            {{ diff.label }}
-          </button>
-        </div>
-      </section>
-
-      <!-- CHẾ ĐỘ QUIZ TRẮC NGHIỆM NHANH -->
-      <OopQuizPanel
-        v-if="studyMode === 'quiz'"
-        :quiz-done="quizDone"
-        :quiz-correct="quizCorrect"
-        :quiz-questions-length="quizQuestions.length"
-        :quiz-accuracy-percent="quizAccuracyPercent"
-        :current-quiz="currentQuiz"
-        :current-topic-title="currentTopicTitle"
-        :quiz-index="quizIndex"
-        :selected-option-id="selectedOptionId"
-        @start-quiz="startQuiz"
-        @switch-flashcard="switchStudyMode('flashcard')"
-        @select-option="selectQuizOption"
-        @next-question="nextQuizQuestion"
-      />
-
-      <!-- CHẾ ĐỘ THẺ LẬT 3D -->
-      <main
-        v-else
-        class="stage"
-      >
-        <div
-          v-if="isDone"
-          class="done-card"
-        >
-          <div class="done-trophy">
-            🏆
-          </div>
-          <h2 class="done-title">
-            {{ completionTitle }}
-          </h2>
-          <p class="done-sub">
-            Độ chính xác phiên này: <strong>{{ accuracyPercent }}%</strong> · Tổng phiên đã hoàn thành: {{ store.sessionsCompleted }}
-          </p>
-
-          <div class="done-metrics">
-            <div class="metric-item">
-              <span>Đã thuộc phiên này</span>
-              <strong class="text-know">{{ sessionKnown }}</strong>
-            </div>
-            <div class="metric-item">
-              <span>Cần ôn lại</span>
-              <strong class="text-nope">{{ sessionNope }}</strong>
-            </div>
-          </div>
-
-          <div class="done-actions">
-            <button
-              type="button"
-              class="primary-cta"
-              @click="rebuildDeck(false)"
+          <section class="group-progress-grid">
+            <div
+              v-for="group in groupProgress"
+              :key="group.id"
+              class="group-card"
             >
-              Học lại bộ này
-            </button>
-            <button
-              v-if="store.reviewIds.length > 0"
-              type="button"
-              class="secondary-cta"
-              @click="selectTopic('review')"
-            >
-              Ôn {{ store.reviewIds.length }} câu chưa nhớ
-            </button>
-          </div>
-          <p class="kbd-note">
-            Nhấn <kbd>Enter</kbd> để học lại nhanh
-          </p>
-        </div>
-
-        <div
-          v-else-if="currentCard"
-          class="card-scene"
-          @touchstart.passive="handleTouchStart"
-          @touchend.passive="handleTouchEnd"
-        >
-          <div
-            v-if="remainingCount > 2"
-            class="deck-layer layer-2"
-            aria-hidden="true"
-          />
-          <div
-            v-if="remainingCount > 1"
-            class="deck-layer layer-1"
-            aria-hidden="true"
-          />
-          <div
-            class="flip-card"
-            :class="{ 'is-flipped': isFlipped, 'is-shaking': isShaking }"
-            role="button"
-            tabindex="0"
-            @click="toggleFlip"
-          >
-            <article class="card-face card-front">
-              <div class="face-meta">
-                <span class="topic-badge">{{ currentTopicTitle }}</span>
-                <span
-                  class="diff-badge"
-                  :data-level="currentCard.difficulty"
-                >
-                  {{ currentCard.difficulty }}
-                </span>
-                <span class="index-badge">{{ currentIndex + 1 }} / {{ deck.length }}</span>
+              <div class="group-head">
+                <span class="group-name">{{ group.title }}</span>
+                <strong class="group-ratio">{{ group.mastered }}/{{ group.total }}</strong>
               </div>
-
-              <div class="front-body">
-                <h2 class="question-text">
-                  {{ currentCard.question }}
-                </h2>
-              </div>
-
-              <div class="card-hint">
-                Chạm vào thẻ hoặc nhấn <kbd>Space</kbd> để xem đáp án
-              </div>
-            </article>
-
-            <article class="card-face card-back">
-              <div class="back-header">
-                <span class="eyebrow">ĐÁP ÁN · {{ currentCard.answerTitle }}</span>
-                <span class="index-badge">{{ currentIndex + 1 }} / {{ deck.length }}</span>
-              </div>
-
-              <div class="answer-scroll">
-                <ul class="answer-list">
-                  <li
-                    v-for="(point, idx) in currentCard.answerPoints"
-                    :key="idx"
-                  >
-                    {{ point }}
-                  </li>
-                </ul>
-
+              <div class="group-bar-track">
                 <div
-                  v-if="currentCard.codeExample"
-                  class="code-panel"
-                  @click.stop
-                >
-                  <div class="code-topbar">
-                    <span class="code-dots">● ● ●</span>
-                    <button
-                      type="button"
-                      class="copy-btn"
-                      @click.stop="copyCode"
-                    >
-                      {{ copiedCardId === currentCard.id ? '✓ Đã chép' : 'Sao chép' }}
-                    </button>
-                  </div>
-                  <pre class="code-pre"><code><span
-                    v-for="(tok, idx) in highlightedCodeTokens"
-                    :key="idx"
-                    :class="`hl-${tok.kind}`"
-                  >{{ tok.text }}</span></code></pre>
+                  class="group-bar-fill"
+                  :style="{ width: `${group.percent}%` }"
+                />
+              </div>
+            </div>
+          </section>
+
+          <section class="filter-controls">
+            <div class="card-search">
+              <span>🔍</span>
+              <input
+                v-model="searchKeyword"
+                type="search"
+                placeholder="Lọc nhanh theo từ khóa (vd: SOLID, static, interface)..."
+                @input="rebuildDeck(false)"
+              >
+            </div>
+            <div class="topic-bar">
+              <button
+                type="button"
+                class="topic-pill"
+                :class="{ active: store.selectedTopic === 'all' }"
+                @click="selectTopic('all')"
+              >
+                Tất cả ({{ OOP_FLASHCARDS.length }})
+              </button>
+
+              <button
+                type="button"
+                class="topic-pill topic-unmastered"
+                :class="{ active: store.selectedTopic === 'unmastered' }"
+                @click="selectTopic('unmastered')"
+              >
+                🎯 Chưa thuộc ({{ unmasteredCount }})
+              </button>
+
+              <button
+                v-if="store.reviewIds.length > 0"
+                type="button"
+                class="topic-pill topic-review"
+                :class="{ active: store.selectedTopic === 'review' }"
+                @click="selectTopic('review')"
+              >
+                ⚡ Cần ôn ({{ store.reviewIds.length }})
+              </button>
+
+              <button
+                v-for="topic in OOP_TOPICS"
+                :key="topic.id"
+                type="button"
+                class="topic-pill"
+                :class="{ active: store.selectedTopic === topic.id }"
+                @click="selectTopic(topic.id)"
+              >
+                {{ topic.title }} ({{ countByTopic(topic.id) }})
+              </button>
+            </div>
+
+            <div
+              class="difficulty-bar"
+              role="group"
+              aria-label="Lọc theo độ khó"
+            >
+              <button
+                v-for="diff in DIFFICULTY_OPTIONS"
+                :key="diff.id"
+                type="button"
+                class="topic-pill diff-pill"
+                :class="{ active: selectedDifficulty === diff.id }"
+                @click="selectDifficulty(diff.id)"
+              >
+                {{ diff.label }}
+              </button>
+            </div>
+          </section>
+        </aside>
+
+        <div class="study-main">
+          <!-- CHẾ ĐỘ QUIZ TRẮC NGHIỆM NHANH -->
+          <OopQuizPanel
+            v-if="studyMode === 'quiz'"
+            :quiz-done="quizDone"
+            :quiz-correct="quizCorrect"
+            :quiz-questions-length="quizQuestions.length"
+            :quiz-accuracy-percent="quizAccuracyPercent"
+            :current-quiz="currentQuiz"
+            :current-topic-title="currentTopicTitle"
+            :quiz-index="quizIndex"
+            :selected-option-id="selectedOptionId"
+            @start-quiz="startQuiz"
+            @switch-flashcard="switchStudyMode('flashcard')"
+            @select-option="selectQuizOption"
+            @next-question="nextQuizQuestion"
+          />
+
+          <!-- CHẾ ĐỘ THẺ LẬT 3D -->
+          <main
+            v-else
+            class="stage"
+          >
+            <div
+              v-if="isDone"
+              class="done-card"
+            >
+              <div class="done-trophy">
+                🏆
+              </div>
+              <h2 class="done-title">
+                {{ completionTitle }}
+              </h2>
+              <p class="done-sub">
+                Độ chính xác phiên này: <strong>{{ accuracyPercent }}%</strong> · Tổng phiên đã hoàn thành: {{ store.sessionsCompleted }}
+              </p>
+
+              <div class="done-metrics">
+                <div class="metric-item">
+                  <span>Đã thuộc phiên này</span>
+                  <strong class="text-know">{{ sessionKnown }}</strong>
+                </div>
+                <div class="metric-item">
+                  <span>Cần ôn lại</span>
+                  <strong class="text-nope">{{ sessionNope }}</strong>
                 </div>
               </div>
-            </article>
-          </div>
-        </div>
 
-        <div
-          v-else
-          class="done-card"
-        >
-          <div class="done-trophy">
-            {{ store.selectedTopic === 'unmastered' ? '🎉' : '🔎' }}
-          </div>
-          <h2 class="done-title">
-            {{
-              store.selectedTopic === 'unmastered'
-                ? 'Chúc mừng! Bạn đã thuộc 100% các thẻ!'
-                : `Không tìm thấy thẻ khớp "${searchKeyword}"`
-            }}
-          </h2>
-          <p class="done-sub">
-            {{
-              store.selectedTopic === 'unmastered'
-                ? 'Bạn có thể thử sức với chế độ Quiz nhanh hoặc xem lại toàn bộ bộ thẻ.'
-                : 'Thử xóa từ khóa hoặc chuyển về mục Tất cả để tiếp tục học.'
-            }}
+              <div class="done-actions">
+                <button
+                  type="button"
+                  class="primary-cta"
+                  @click="rebuildDeck(false)"
+                >
+                  Học lại bộ này
+                </button>
+                <button
+                  v-if="store.reviewIds.length > 0"
+                  type="button"
+                  class="secondary-cta"
+                  @click="selectTopic('review')"
+                >
+                  Ôn {{ store.reviewIds.length }} câu chưa nhớ
+                </button>
+              </div>
+              <p class="kbd-note">
+                Nhấn <kbd>Enter</kbd> để học lại nhanh
+              </p>
+            </div>
+
+            <div
+              v-else-if="currentCard"
+              class="card-scene"
+              @touchstart.passive="handleTouchStart"
+              @touchend.passive="handleTouchEnd"
+            >
+              <div
+                v-if="remainingCount > 2"
+                class="deck-layer layer-2"
+                aria-hidden="true"
+              />
+              <div
+                v-if="remainingCount > 1"
+                class="deck-layer layer-1"
+                aria-hidden="true"
+              />
+              <div
+                class="flip-card"
+                :class="{ 'is-flipped': isFlipped, 'is-shaking': isShaking }"
+                role="button"
+                tabindex="0"
+                @click="toggleFlip"
+              >
+                <article class="card-face card-front">
+                  <div class="face-meta">
+                    <span class="topic-badge">{{ currentTopicTitle }}</span>
+                    <span
+                      class="diff-badge"
+                      :data-level="currentCard.difficulty"
+                    >
+                      {{ currentCard.difficulty }}
+                    </span>
+                    <span class="index-badge">{{ currentIndex + 1 }} / {{ deck.length }}</span>
+                  </div>
+
+                  <div class="front-body">
+                    <h2 class="question-text">
+                      {{ currentCard.question }}
+                    </h2>
+                  </div>
+
+                  <div class="card-hint">
+                    Chạm vào thẻ hoặc nhấn <kbd>Space</kbd> để xem đáp án
+                  </div>
+                </article>
+
+                <article class="card-face card-back">
+                  <div class="back-header">
+                    <span class="eyebrow">ĐÁP ÁN · {{ currentCard.answerTitle }}</span>
+                    <span class="index-badge">{{ currentIndex + 1 }} / {{ deck.length }}</span>
+                  </div>
+
+                  <div class="answer-scroll">
+                    <ul class="answer-list">
+                      <li
+                        v-for="(point, idx) in currentCard.answerPoints"
+                        :key="idx"
+                      >
+                        {{ point }}
+                      </li>
+                    </ul>
+
+                    <div
+                      v-if="currentCard.codeExample"
+                      class="code-panel"
+                      @click.stop
+                    >
+                      <div class="code-topbar">
+                        <span class="code-dots">● ● ●</span>
+                        <button
+                          type="button"
+                          class="copy-btn"
+                          @click.stop="copyCode"
+                        >
+                          {{ copiedCardId === currentCard.id ? '✓ Đã chép' : 'Sao chép' }}
+                        </button>
+                      </div>
+                      <pre class="code-pre"><code><span
+                        v-for="(tok, idx) in highlightedCodeTokens"
+                        :key="idx"
+                        :class="`hl-${tok.kind}`"
+                      >{{ tok.text }}</span></code></pre>
+                    </div>
+                  </div>
+                </article>
+              </div>
+            </div>
+
+            <div
+              v-else
+              class="done-card"
+            >
+              <div class="done-trophy">
+                {{ store.selectedTopic === 'unmastered' ? '🎉' : '🔎' }}
+              </div>
+              <h2 class="done-title">
+                {{
+                  store.selectedTopic === 'unmastered'
+                    ? 'Chúc mừng! Bạn đã thuộc 100% các thẻ!'
+                    : `Không tìm thấy thẻ khớp "${searchKeyword}"`
+                }}
+              </h2>
+              <p class="done-sub">
+                {{
+                  store.selectedTopic === 'unmastered'
+                    ? 'Bạn có thể thử sức với chế độ Quiz nhanh hoặc xem lại toàn bộ bộ thẻ.'
+                    : 'Thử xóa từ khóa hoặc chuyển về mục Tất cả để tiếp tục học.'
+                }}
+              </p>
+              <div class="done-actions">
+                <button
+                  type="button"
+                  class="primary-cta"
+                  @click="searchKeyword = ''; selectTopic('all')"
+                >
+                  Xem lại toàn bộ bộ thẻ
+                </button>
+                <button
+                  v-if="store.selectedTopic === 'unmastered'"
+                  type="button"
+                  class="secondary-cta"
+                  @click="selectTopic('all'); switchStudyMode('quiz')"
+                >
+                  ⚡ Làm Quiz kiểm tra
+                </button>
+              </div>
+            </div>
+          </main>
+
+          <footer
+            v-if="studyMode === 'flashcard' && !isDone"
+            class="controls-bar"
+          >
+            <button
+              type="button"
+              class="ctrl-btn ctrl-icon"
+              :disabled="currentIndex === 0"
+              title="Câu trước (↑)"
+              @click="goPrev"
+            >
+              ‹
+            </button>
+
+            <button
+              type="button"
+              class="ctrl-btn ctrl-nope"
+              @click="rateCard(false)"
+            >
+              ✕ Chưa nhớ
+            </button>
+
+            <button
+              type="button"
+              class="ctrl-btn ctrl-icon ctrl-shuffle"
+              :class="{ active: isShuffled }"
+              title="Xáo trộn bộ thẻ"
+              @click="rebuildDeck(true)"
+            >
+              🔀
+            </button>
+
+            <button
+              type="button"
+              class="ctrl-btn ctrl-know"
+              @click="rateCard(true)"
+            >
+              ✓ Đã biết
+            </button>
+          </footer>
+
+          <p
+            v-if="studyMode === 'flashcard' && !isDone"
+            class="shortcut-footer"
+          >
+            <kbd>Space</kbd> lật thẻ · <kbd>←</kbd> chưa nhớ · <kbd>→</kbd> đã biết · <kbd>↑</kbd> quay lại
           </p>
-          <div class="done-actions">
-            <button
-              type="button"
-              class="primary-cta"
-              @click="searchKeyword = ''; selectTopic('all')"
-            >
-              Xem lại toàn bộ bộ thẻ
-            </button>
-            <button
-              v-if="store.selectedTopic === 'unmastered'"
-              type="button"
-              class="secondary-cta"
-              @click="selectTopic('all'); switchStudyMode('quiz')"
-            >
-              ⚡ Làm Quiz kiểm tra
-            </button>
-          </div>
         </div>
-      </main>
-
-      <footer
-        v-if="studyMode === 'flashcard' && !isDone"
-        class="controls-bar"
-      >
-        <button
-          type="button"
-          class="ctrl-btn ctrl-icon"
-          :disabled="currentIndex === 0"
-          title="Câu trước (↑)"
-          @click="goPrev"
-        >
-          ‹
-        </button>
-
-        <button
-          type="button"
-          class="ctrl-btn ctrl-nope"
-          @click="rateCard(false)"
-        >
-          ✕ Chưa nhớ
-        </button>
-
-        <button
-          type="button"
-          class="ctrl-btn ctrl-icon ctrl-shuffle"
-          :class="{ active: isShuffled }"
-          title="Xáo trộn bộ thẻ"
-          @click="rebuildDeck(true)"
-        >
-          🔀
-        </button>
-
-        <button
-          type="button"
-          class="ctrl-btn ctrl-know"
-          @click="rateCard(true)"
-        >
-          ✓ Đã biết
-        </button>
-      </footer>
-
-      <p
-        v-if="studyMode === 'flashcard' && !isDone"
-        class="shortcut-footer"
-      >
-        <kbd>Space</kbd> lật thẻ · <kbd>←</kbd> chưa nhớ · <kbd>→</kbd> đã biết · <kbd>↑</kbd> quay lại
-      </p>
+      </div>
     </div>
   </div>
 </template>
@@ -797,21 +803,48 @@ onUnmounted(() => {
 .flashcard-page {
   min-height: 100dvh;
   width: 100%;
+  overflow-x: clip;
   background: var(--bg);
   color: var(--text);
   display: flex;
   justify-content: center;
-  padding: 1rem;
+  padding: 0.75rem 1.1rem 1rem;
   font-family: 'Inter', sans-serif;
 }
 
 .flashcard-shell {
   width: 100%;
-  max-width: 760px;
+  max-width: 1180px;
   display: flex;
   flex-direction: column;
-  gap: 0.85rem;
-  min-height: calc(100dvh - 2rem);
+  gap: 0.65rem;
+  min-height: calc(100dvh - 1.75rem);
+}
+
+.study-workspace {
+  display: grid;
+  grid-template-columns: minmax(275px, 325px) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+  flex: 1;
+  min-height: 0;
+}
+
+.study-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  min-width: 0;
+  max-height: calc(100dvh - 86px);
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.study-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  min-width: 0;
 }
 
 .top-nav {
@@ -905,18 +938,18 @@ onUnmounted(() => {
 
 .group-progress-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.6rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.4rem;
 }
 
 .group-card {
   background: var(--bg-card);
   border: 1px solid var(--outline);
-  border-radius: 14px;
-  padding: 0.6rem 0.75rem;
+  border-radius: 12px;
+  padding: 0.45rem 0.65rem;
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
+  gap: 0.3rem;
 }
 
 .group-head {
@@ -1086,28 +1119,30 @@ onUnmounted(() => {
 .stats-row {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.65rem;
+  gap: 0.45rem;
 }
 
 .stat-pill {
   background: var(--bg-card);
   border: 1px solid var(--outline);
-  border-radius: 14px;
-  padding: 0.65rem 0.8rem;
+  border-radius: 12px;
+  padding: 0.45rem 0.5rem;
   display: flex;
-  align-items: baseline;
+  flex-direction: column;
+  align-items: center;
   justify-content: center;
-  gap: 0.45rem;
+  gap: 0.1rem;
 }
 
 .stat-num {
   font-family: 'Manrope', sans-serif;
-  font-size: 1.35rem;
+  font-size: 1.15rem;
   font-weight: 800;
+  line-height: 1.1;
 }
 
 .stat-lbl {
-  font-size: 0.75rem;
+  font-size: 0.68rem;
   text-transform: uppercase;
   color: var(--text-dim);
   font-weight: 600;
@@ -1143,22 +1178,28 @@ onUnmounted(() => {
 
 .topic-bar {
   display: flex;
-  gap: 0.5rem;
-  overflow-x: auto;
-  padding-bottom: 0.2rem;
+  flex-wrap: wrap;
+  gap: 0.38rem;
 }
 
 .topic-pill {
   flex-shrink: 0;
-  padding: 0.45rem 0.9rem;
+  padding: 0.34rem 0.7rem;
   border-radius: 999px;
   background: var(--bg-card);
   border: 1px solid var(--outline);
   color: var(--text-dim);
-  font-size: 0.82rem;
+  font-size: 0.76rem;
   font-weight: 600;
   cursor: pointer;
   transition: var(--transition-fast);
+}
+
+.topic-pill:focus-visible,
+.ctrl-btn:focus-visible,
+.flip-card:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
 }
 
 .topic-pill:hover {
@@ -1186,134 +1227,30 @@ onUnmounted(() => {
 .difficulty-bar {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.45rem;
+  gap: 0.38rem;
 }
 
 .diff-pill {
-  padding: 0.34rem 0.78rem;
-  font-size: 0.78rem;
-}
-
-.quiz-card {
-  width: 100%;
-  background: var(--bg-card);
-  border: 1px solid var(--outline);
-  border-radius: 24px;
-  padding: 1.5rem;
-  display: flex;
-  flex-direction: column;
-  gap: 1.15rem;
-  box-shadow: var(--shadow-card);
-}
-
-.quiz-question {
-  font-family: 'Manrope', sans-serif;
-  font-size: clamp(1.15rem, 2.5vw, 1.55rem);
-  font-weight: 800;
-  line-height: 1.38;
-  color: var(--text);
-}
-
-.quiz-options {
-  display: flex;
-  flex-direction: column;
-  gap: 0.65rem;
-}
-
-.quiz-opt-btn {
-  width: 100%;
-  display: flex;
-  align-items: flex-start;
-  gap: 0.75rem;
-  padding: 0.85rem 1rem;
-  border-radius: 14px;
-  background: var(--bg-sidebar);
-  border: 1.5px solid var(--outline);
-  color: var(--text);
-  text-align: left;
-  cursor: pointer;
-  transition: var(--transition-fast);
-  font-size: 0.92rem;
-  line-height: 1.45;
-}
-
-.quiz-opt-btn:hover:not(:disabled) {
-  border-color: var(--primary);
-}
-
-.quiz-opt-btn.correct {
-  border-color: var(--success);
-  background: rgba(52, 211, 153, 0.14);
-}
-
-.quiz-opt-btn.wrong {
-  border-color: var(--danger);
-  background: var(--danger-bg);
-}
-
-.opt-letter {
-  width: 26px;
-  height: 26px;
-  flex-shrink: 0;
-  border-radius: 8px;
-  background: var(--bg-card);
-  border: 1px solid var(--outline);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 800;
-  font-size: 0.8rem;
-  color: var(--primary);
-}
-
-.opt-text {
-  flex: 1;
-}
-
-.quiz-feedback {
-  background: var(--bg-sidebar);
-  border: 1px solid var(--outline-strong);
-  border-radius: 16px;
-  padding: 1rem 1.15rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-}
-
-.quiz-feedback strong {
-  color: var(--primary);
-  font-size: 0.92rem;
-}
-
-.quiz-feedback ul {
-  padding-left: 1.15rem;
-  color: var(--text-dim);
-  font-size: 0.88rem;
-  line-height: 1.5;
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
-.quiz-next-btn {
-  align-self: flex-end;
-  margin-top: 0.25rem;
+  padding: 0.28rem 0.65rem;
+  font-size: 0.74rem;
 }
 
 .stage {
   flex: 1;
-  min-height: 360px;
+  min-height: clamp(320px, 55dvh, 450px);
   display: flex;
   align-items: stretch;
+  min-width: 0;
 }
 
 .flip-card {
   position: relative;
   width: 100%;
-  min-height: 360px;
+  min-height: clamp(320px, 55dvh, 450px);
   transform-style: preserve-3d;
   transition: transform 0.65s cubic-bezier(0.34, 1.56, 0.64, 1);
   cursor: pointer;
+  border-radius: 24px;
 }
 
 .flip-card.is-flipped {
@@ -1498,11 +1435,11 @@ onUnmounted(() => {
 }
 
 .ctrl-btn {
-  border-radius: 16px;
-  padding: 0.9rem 1rem;
+  border-radius: 14px;
+  padding: 0.72rem 0.95rem;
   font-family: 'Manrope', sans-serif;
   font-weight: 800;
-  font-size: 0.98rem;
+  font-size: 0.94rem;
   cursor: pointer;
   border: 1px solid var(--outline);
   transition: var(--transition-fast);
@@ -1638,6 +1575,29 @@ kbd {
   color: var(--danger);
 }
 
+@media (max-width: 960px) {
+  .study-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+
+  .study-sidebar {
+    max-height: none;
+    overflow: visible;
+    padding-right: 0;
+  }
+
+  .group-progress-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .topic-bar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 0.2rem;
+  }
+}
+
 @media (max-width: 600px) {
   .flashcard-page {
     padding: 0.75rem;
@@ -1654,7 +1614,7 @@ kbd {
   }
 
   .group-progress-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .card-face {

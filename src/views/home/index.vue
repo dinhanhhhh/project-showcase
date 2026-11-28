@@ -708,6 +708,7 @@ onUnmounted(() => {
   display: flex;
   width: 100%;
   min-height: 100dvh;
+  overflow-x: clip;
   background:
     radial-gradient(circle at 15% 10%, var(--primary-soft) 0%, transparent 40%),
     radial-gradient(circle at 86% 18%, var(--accent-soft) 0%, transparent 42%),
@@ -1312,7 +1313,7 @@ onUnmounted(() => {
 }
 
 .app-grid.is-list {
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.85rem;
 }
 
@@ -1331,7 +1332,7 @@ onUnmounted(() => {
 /* Secondary Grid */
 .secondary-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1.35rem;
 }
 
@@ -1490,7 +1491,7 @@ onUnmounted(() => {
   }
 
   .telemetry-row {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .app-grid.is-list .card-content {
@@ -1499,7 +1500,7 @@ onUnmounted(() => {
   }
 
   .secondary-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

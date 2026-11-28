@@ -491,3 +491,30 @@ Tài liệu ghi nhận các lỗi đã phát hiện, nguyên nhân gốc rễ v�
 - **Triệu chứng:** Nhân vật đã đạt chức danh **Nhà Sáng Lập Công Nghệ (Tech Founder)** (`salary: 135`) ở tuổi 37 nhưng vẫn gặp sự kiện *"Công ty sa thải hàng loạt"* kêu *"Đề xuất phương án phục hồi với sếp"*.
 - **Nguyên nhân gốc rễ:** `_isEventValid` trong [ngare/engine.ts](file:///c:/Users/Admin/Documents/CV_Truong%20Dinh%20Anh/CV/project-showcase/src/views/ngare/engine.ts) chỉ lọc theo độ tuổi, cờ Story Arc và ngưỡng `stats`, không phân biệt nhân vật đang làm nhân viên, đã lên cấp Chủ / Lãnh đạo (`isExecutive`), hay đang thất nghiệp.
 - **Giải pháp & Quy tắc phòng ngừa:** Gắn `isExecutive: true` cho các cấp đỉnh ở [careers.ts](file:///c:/Users/Admin/Documents/CV_Truong%20Dinh%20Anh/CV/project-showcase/src/views/ngare/data/careers.ts), bổ sung cờ `excludeExecutive` / `onlyExecutive` / `excludeUnemployed` trên `GameEvent`, lọc ngay trong `_isEventValid`, chặn 9 sự kiện nhân viên (`danger_job_loss`, `prog_deadline`, `prog_startup_offer`, 6 event `*_promote`, `edu_student`), đồng thời bổ sung biến cố `danger_executive_crisis` dành riêng cho lãnh đạo cấp cao và khóa unit test tại `tests/ngare-engine.spec.ts`.
+
+---
+
+## 42. Màn hình `Hôm Nay Ăn Gì?` (`hom-nay-an-gi`) tràn dọc ~870px trên laptop, trùng 2 thanh lọc buổi ăn & thiếu `minmax(0, ...)`
+
+- **Ngày ghi nhận:** 2026-11-28
+- **Triệu chứng:** Trên laptop (`~720px`), khung ảnh món `.dish-media` (`aspect-ratio: 16/10` không giới hạn chiều cao) cùng 2 thanh lọc buổi ăn bị trùng lặp và cột phải xếp chồng cả Form lẫn Danh sách đẩy nút **Quay món ngẫu nhiên** / **Gợi ý cả ngày** vượt quá mép dưới màn hình; ngoài ra `.main-grid` và `.form-row` thiếu `minmax(0, ...)` / `min-width: 0` có nguy cơ tràn ngang trên Mobile `360px`.
+- **Nguyên nhân gốc rễ:** Thiếu ngân sách chiều cao `<= 680px` cho layout Desktop khi thiết kế [hom-nay-an-gi/index.vue](file:///c:/Users/Admin/Documents/CV_Truong%20Dinh%20Anh/CV/project-showcase/src/views/hom-nay-an-gi/index.vue) và [FoodAddForm.vue](file:///c:/Users/Admin/Documents/CV_Truong%20Dinh%20Anh/CV/project-showcase/src/views/hom-nay-an-gi/components/FoodAddForm.vue).
+- **Giải pháp & Quy tắc phòng ngừa:** Gộp 2 hàng lọc buổi ăn thành `.filters-panel` gọn, kẹp chiều cao `.dish-media` bằng `height: clamp(200px, 34dvh, 265px)`, chuyển cột phải sang 2 tab `📋 Thực đơn` / `✨ Thêm món` (dùng `v-show` để bảo toàn DOM/test), khóa `.meal-pill` khi `isRolling`, và chuẩn hóa toàn bộ grid sang `minmax(0, ...)` kèm `min-width: 0` + `overflow-x: clip` + `outline-offset: -2px`.
+
+---
+
+## 43. Đồng bộ chuẩn ngân sách dọc (`<= 680px`) & chống tràn ngang cho toàn bộ 5 mini-app còn lại + Home & Modal dùng chung
+
+- **Ngày ghi nhận:** 2026-11-28
+- **Triệu chứng:** Khi kiểm toán toàn dự án trên khung nhìn laptop (`1280×720` / `1536×729`) và Mobile (`360px+`):
+  1. `oop-flashcards`: Xếp dọc 1 cột hẹp (`max-width: 760px`) tới 7 khối làm đẩy nút `Chưa nhớ / Đã biết` và đáp án Quiz xuống ~880–950px; tồn tại CSS `.quiz-*` thừa đã tách sang `OopQuizPanel.vue`.
+  2. `oracle-tarot`: Sau khi rút bài, `.spread-stage` xếp hàng lá bài đè trên `.reading-panel` (~860–960px) khiến phần lời khuyên và nút `Rút trải bài mới` bị che ngoài màn hình.
+  3. `color-game`: Chế độ 6 ô (~740px) và 9 ô (~875px) xếp dọc 1 cột làm hàng ô màu dưới cùng + nút `50:50` / `Đổi màu` tràn xuống dưới `720px`.
+  4. `mini-piano`: Khi bật chế độ Thử thách (`.challenge-hud`) hoặc có Bản thu đã lưu, phím đàn `white-key: 265px` bị đẩy tràn xuống ~760–830px; `.synth-hud` dùng `0.82fr 1.18fr` thiếu `minmax`.
+  5. `neon-typing`: Màn kết quả `.result-card` xếp lưới 2×2 làm tổng chiều cao đạt ~730px.
+  6. Nhiều view/modal (`home`, `DailyHubCard`, `SettingsModal`, `EndingsGalleryModal`, `InventoryModal`, `ShopSkillModal`) còn dùng `grid-template-columns: 1fr` / `1fr 1fr` trần hoặc thiếu `overflow-x: clip` và `min-width: 0` trên tiêu đề flex.
+- **Nguyên nhân gốc rễ:** Các mini-app trước đó thiết kế theo tư duy trang cuộn 1 cột hẹp thay vì tận dụng chiều ngang Desktop bằng lưới 2 cột cân xứng trong ngân sách `100dvh`, và chưa chạy lệnh quét tự động để kiểm tra `minmax(0, ...)` xuyên suốt mọi component con.
+- **Giải pháp & Quy tắc phòng ngừa:**
+  - Chuyển sang bố cục 2 cột ngang trên Desktop cho `oop-flashcards` (`.study-workspace` + 2×2 đáp án Quiz), `oracle-tarot` (`.spread-stage` 2 cột lá bài / lời giải), và `color-game` (`.studio-workspace` thông số trái / lưới ô màu phải).
+  - Nén HUD và kẹp chiều cao tương đối theo `dvh` cho `mini-piano` (`clamp(190px, 31dvh, 248px)`) và chuyển `.result-grid` của `neon-typing` sang 4 cột ngang 1 hàng trên Desktop (`repeat(4, minmax(0, 1fr))`).
+  - Bổ sung `overflow-x: clip`, `min-width: 0`, `:focus-visible { outline-offset: -2px }` và chuẩn hóa toàn bộ `grid-template-columns` về `minmax(0, ...)` trên tất cả file `.vue` (kiểm chứng `BARE_FR_COUNT=0`, không chạm vào cỡ bàn cờ `co-tuong`).

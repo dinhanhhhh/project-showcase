@@ -172,21 +172,29 @@ describe('Native Mini-App Interactive UI User Flows', () => {
       global: { plugins: [pinia], stubs: MOUNT_STUBS },
     })
 
+    const sideTabs = wrapper.findAll('.side-tab-btn')
+    expect(sideTabs).toHaveLength(2)
+    await sideTabs[1].trigger('click')
+    expect(sideTabs[1].classes()).toContain('active')
+
     const nameInput = wrapper.get('.add-form input[type="text"]')
     await nameInput.setValue('Mì Quảng Đặc Biệt')
     await wrapper.get('.add-form').trigger('submit')
     await nextTick()
 
+    await sideTabs[0].trigger('click')
     expect(wrapper.find('.menu-panel').text()).toContain('Mì Quảng Đặc Biệt')
     expect(wrapper.get('.dish-name').text()).toContain('Mì Quảng Đặc Biệt')
 
     // Reject duplicate dish name cleanly
+    await sideTabs[1].trigger('click')
     await nameInput.setValue('Mì Quảng Đặc Biệt')
     await wrapper.get('.add-form').trigger('submit')
     await nextTick()
     expect(wrapper.find('.msg-error').exists()).toBe(true)
 
     // Remove custom dish cleanly
+    await sideTabs[0].trigger('click')
     await wrapper.get('[title="Xóa món tự thêm"]').trigger('click')
     await nextTick()
     expect(wrapper.find('.menu-panel').text()).not.toContain('Mì Quảng Đặc Biệt')

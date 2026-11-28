@@ -64,8 +64,8 @@ const emit = defineEmits<{
 <style scoped>
 .keyboard-frame {
   background: linear-gradient(180deg, #162340 0%, #0b1326 100%);
-  padding: 1.5rem 1.25rem 1.35rem;
-  border-radius: 26px;
+  padding: 1rem 1rem 0.95rem;
+  border-radius: 22px;
   border: 1px solid var(--outline-strong);
   box-shadow: var(--shadow-card);
 }
@@ -83,7 +83,7 @@ const emit = defineEmits<{
 }
 
 .white-key {
-  height: 265px;
+  height: clamp(190px, 31dvh, 248px);
   background: linear-gradient(180deg, #ffffff 0%, #eef2ff 90%, #dbe4ff 100%);
   border: 1px solid #cbd5e1;
   border-radius: 6px 6px 14px 14px;
@@ -92,11 +92,17 @@ const emit = defineEmits<{
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
-  padding-bottom: 1.1rem;
-  gap: 0.25rem;
+  padding-bottom: 0.9rem;
+  gap: 0.2rem;
   color: #1e293b;
   box-shadow: 0 8px 0 #94a3b8, 0 14px 24px rgba(0, 0, 0, 0.45);
   transition: transform 0.08s ease, background 0.1s ease, box-shadow 0.08s ease;
+}
+
+.white-key:focus-visible,
+.black-key:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
 }
 
 .white-key.hint {
@@ -139,7 +145,7 @@ const emit = defineEmits<{
   position: absolute;
   top: 0;
   width: 7.8%;
-  height: 162px;
+  height: clamp(118px, 19dvh, 152px);
   transform: translateX(-50%);
   background: linear-gradient(180deg, #27324b 0%, #0f172a 85%, #020617 100%);
   border: 1px solid #334155;

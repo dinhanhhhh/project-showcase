@@ -42,6 +42,7 @@ const isRolling = ref(false)
 const brokenImageIds = ref<Record<string, boolean>>({})
 const dailyPlan = ref<DailyMealPlan | null>(null)
 const copiedDailyPlan = ref(false)
+const activeSideTab = ref<'menu' | 'add'>('menu')
 
 const newName = ref('')
 const newImage = ref('')
@@ -58,7 +59,6 @@ let successTimer: ReturnType<typeof setTimeout> | null = null
 let copyPlanTimer: ReturnType<typeof setTimeout> | null = null
 
 const FILTER_ORDER: FoodFilter[] = ['all', 'nuoc', 'kho', 'an-vat', 'favorite', 'custom']
-const MEAL_TIME_ORDER: MealTimeFilter[] = ['all', 'sang', 'trua', 'toi', 'an-vat']
 const PRICE_TIER_ORDER: PriceTierFilter[] = ['all', 'tiet-kiem', 'vua-tui', 'sang-chanh']
 const EMOJI_OPTIONS = ['🍽️', '🍜', '🍛', '🍕', '🍔', '🍣', '🥗', '🧋', '🍰', '🍗']
 
@@ -140,6 +140,7 @@ function resetAllFilters() {
 }
 
 function applyMealPreset(preset: MealSlotPreset) {
+  if (isRolling.value) return
   activeFilter.value = 'all'
   activeMealTime.value = preset.mealTime
   syncSpotlightToPool()
@@ -324,57 +325,22 @@ onUnmounted(() => {
         </div>
       </header>
 
-      <section class="meal-time-bar">
-        <span class="meal-label">⏰ Gợi ý nhanh theo khung giờ:</span>
-        <div class="meal-pills">
-          <button
-            v-for="preset in MEAL_PRESETS"
-            :key="preset.id"
-            type="button"
-            class="meal-pill"
-            :class="{ current: currentMealId === preset.id, active: activeMealTime === preset.mealTime }"
-            :title="preset.hint"
-            @click="applyMealPreset(preset)"
-          >
-            <strong>{{ preset.label }}</strong>
-            <small>{{ preset.hint }}</small>
-          </button>
-        </div>
-      </section>
-
-      <section class="filters-stack">
-        <div
-          class="filter-bar"
-          role="group"
-          aria-label="Lọc theo nhóm món"
-        >
-          <button
-            v-for="filter in FILTER_ORDER"
-            :key="filter"
-            type="button"
-            class="filter-chip"
-            :class="{ active: activeFilter === filter }"
-            @click="selectFilter(filter)"
-          >
-            {{ FOOD_CATEGORY_LABELS[filter] }}
-          </button>
-        </div>
-
-        <div class="sub-filters">
+      <section class="filters-panel">
+        <div class="filter-top-row">
           <div
-            class="sub-filter-group"
+            class="filter-bar"
             role="group"
-            aria-label="Lọc theo buổi ăn"
+            aria-label="Lọc theo nhóm món"
           >
             <button
-              v-for="mt in MEAL_TIME_ORDER"
-              :key="mt"
+              v-for="filter in FILTER_ORDER"
+              :key="filter"
               type="button"
-              class="mini-chip"
-              :class="{ active: activeMealTime === mt }"
-              @click="selectMealTime(mt)"
+              class="filter-chip"
+              :class="{ active: activeFilter === filter }"
+              @click="selectFilter(filter)"
             >
-              {{ MEAL_TIME_LABELS[mt] }}
+              {{ FOOD_CATEGORY_LABELS[filter] }}
             </button>
           </div>
 
@@ -394,6 +360,35 @@ onUnmounted(() => {
               {{ PRICE_TIER_LABELS[pt] }}
             </button>
           </div>
+        </div>
+
+        <div
+          class="meal-preset-row"
+          role="group"
+          aria-label="Lọc theo buổi ăn"
+        >
+          <span class="meal-label">⏰ Buổi ăn:</span>
+          <button
+            type="button"
+            class="mini-chip"
+            :class="{ active: activeMealTime === 'all' }"
+            @click="selectMealTime('all')"
+          >
+            {{ MEAL_TIME_LABELS.all }}
+          </button>
+          <button
+            v-for="preset in MEAL_PRESETS"
+            :key="preset.id"
+            type="button"
+            class="meal-pill"
+            :disabled="isRolling"
+            :class="{ current: currentMealId === preset.id, active: activeMealTime === preset.mealTime }"
+            :title="preset.hint"
+            @click="applyMealPreset(preset)"
+          >
+            <strong>{{ preset.label }}</strong>
+            <small>{{ preset.hint }}</small>
+          </button>
         </div>
       </section>
 
@@ -571,20 +566,37 @@ onUnmounted(() => {
         </section>
 
         <aside class="side-panel">
-          <FoodAddForm
-            v-model:name="newName"
-            v-model:image="newImage"
-            v-model:category="newCategory"
-            v-model:emoji="newEmoji"
-            v-model:meal-time="newMealTime"
-            v-model:price-tier="newPriceTier"
-            :emoji-options="EMOJI_OPTIONS"
-            :form-error="formError"
-            :form-success="formSuccess"
-            @submit="handleAddFood"
-          />
+          <div
+            class="side-tabs"
+            role="tablist"
+            aria-label="Chế độ bảng bên"
+          >
+            <button
+              type="button"
+              role="tab"
+              :aria-selected="activeSideTab === 'menu'"
+              class="side-tab-btn"
+              :class="{ active: activeSideTab === 'menu' }"
+              @click="activeSideTab = 'menu'"
+            >
+              📋 Thực đơn ({{ filteredFoods.length }})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              :aria-selected="activeSideTab === 'add'"
+              class="side-tab-btn"
+              :class="{ active: activeSideTab === 'add' }"
+              @click="activeSideTab = 'add'"
+            >
+              ✨ Thêm món
+            </button>
+          </div>
 
-          <div class="menu-panel">
+          <div
+            v-show="activeSideTab === 'menu'"
+            class="menu-panel"
+          >
             <h3>Danh sách món ({{ filteredFoods.length }})</h3>
             <div class="menu-search-box">
               <span class="menu-search-icon">🔍</span>
@@ -647,6 +659,21 @@ onUnmounted(() => {
               </div>
             </div>
           </div>
+
+          <div v-show="activeSideTab === 'add'">
+            <FoodAddForm
+              v-model:name="newName"
+              v-model:image="newImage"
+              v-model:category="newCategory"
+              v-model:emoji="newEmoji"
+              v-model:meal-time="newMealTime"
+              v-model:price-tier="newPriceTier"
+              :emoji-options="EMOJI_OPTIONS"
+              :form-error="formError"
+              :form-success="formSuccess"
+              @submit="handleAddFood"
+            />
+          </div>
         </aside>
       </div>
     </div>
@@ -658,35 +685,36 @@ onUnmounted(() => {
   min-height: 100dvh;
   background: var(--bg);
   color: var(--text);
-  padding: 1.25rem;
+  padding: 0.75rem 1rem 1rem;
+  overflow-x: clip;
   font-family: 'Inter', sans-serif;
 }
 
 .food-shell {
-  max-width: 1080px;
+  max-width: 1160px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: 0.65rem;
 }
 
 .food-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.75rem;
   flex-wrap: wrap;
 }
 
 .back-btn {
-  padding: 0.5rem 0.95rem;
+  padding: 0.45rem 0.85rem;
   border-radius: 12px;
   background: var(--bg-card);
   border: 1px solid var(--outline);
   color: var(--primary);
   text-decoration: none;
   font-weight: 600;
-  font-size: 0.88rem;
+  font-size: 0.85rem;
 }
 
 .back-btn:hover {
@@ -697,18 +725,19 @@ onUnmounted(() => {
 .header-title {
   text-align: center;
   flex: 1;
+  min-width: 0;
 }
 
 .header-title h1 {
   font-family: 'Manrope', sans-serif;
-  font-size: clamp(1.45rem, 3vw, 2rem);
+  font-size: clamp(1.25rem, 2.2vw, 1.55rem);
   font-weight: 800;
 }
 
 .header-title p {
   color: var(--text-dim);
-  font-size: 0.9rem;
-  margin-top: 0.25rem;
+  font-size: 0.8rem;
+  margin-top: 0.1rem;
 }
 
 .header-right-tools {
@@ -718,8 +747,8 @@ onUnmounted(() => {
 }
 
 .mute-btn {
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   border-radius: 10px;
   background: var(--bg-card);
   border: 1px solid var(--outline);
@@ -737,55 +766,62 @@ onUnmounted(() => {
 }
 
 .menu-count {
-  padding: 0.4rem 0.85rem;
+  padding: 0.35rem 0.8rem;
   border-radius: 999px;
   background: var(--primary-soft);
   color: var(--primary);
   font-weight: 700;
-  font-size: 0.85rem;
+  font-size: 0.82rem;
 }
 
-.meal-time-bar {
+.filters-panel {
+  padding: 0.55rem 0.75rem;
+  border-radius: 14px;
+  background: var(--bg-sidebar);
+  border: 1px solid var(--outline);
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.filter-top-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: 0.5rem;
   flex-wrap: wrap;
-  padding: 0.75rem 1rem;
-  border-radius: 16px;
-  background: var(--bg-sidebar);
-  border: 1px solid var(--outline);
+}
+
+.meal-preset-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
 }
 
 .meal-label {
-  font-size: 0.82rem;
+  font-size: 0.78rem;
   font-weight: 700;
   color: var(--text-dim);
-}
-
-.meal-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
 }
 
 .meal-pill {
   display: inline-flex;
   align-items: baseline;
-  gap: 0.35rem;
-  padding: 0.4rem 0.75rem;
-  border-radius: 11px;
+  gap: 0.3rem;
+  padding: 0.3rem 0.62rem;
+  border-radius: 10px;
   background: var(--bg-card);
   border: 1px solid var(--outline);
   color: var(--text);
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   cursor: pointer;
   transition: var(--transition-fast);
 }
 
 .meal-pill small {
   color: var(--text-dim);
-  font-size: 0.7rem;
+  font-size: 0.68rem;
 }
 
 .meal-pill.current {
@@ -793,9 +829,20 @@ onUnmounted(() => {
   background: var(--primary-soft);
 }
 
-.meal-pill:hover {
-  transform: translateY(-2px);
+.meal-pill.active {
   border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.meal-pill:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: var(--primary);
+}
+
+.meal-pill:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .slot-reel {
@@ -822,39 +869,27 @@ onUnmounted(() => {
   to { transform: translateX(-50%); }
 }
 
-.filters-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 0.65rem;
-}
-
 .filter-bar {
   display: flex;
-  gap: 0.55rem;
+  gap: 0.42rem;
   overflow-x: auto;
-  padding-bottom: 0.2rem;
-}
-
-.sub-filters {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0.6rem;
+  max-width: 100%;
+  padding-bottom: 0.1rem;
 }
 
 .sub-filter-group {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
+  gap: 0.35rem;
 }
 
 .mini-chip {
-  padding: 0.36rem 0.72rem;
+  padding: 0.32rem 0.65rem;
   border-radius: 10px;
-  background: var(--bg-sidebar);
+  background: var(--bg-card);
   border: 1px solid var(--outline);
   color: var(--text-dim);
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 600;
   cursor: pointer;
   transition: var(--transition-fast);
@@ -880,13 +915,13 @@ onUnmounted(() => {
 
 .filter-chip {
   flex-shrink: 0;
-  padding: 0.5rem 1rem;
+  padding: 0.36rem 0.78rem;
   border-radius: 999px;
   background: var(--bg-card);
   border: 1px solid var(--outline);
   color: var(--text-dim);
   font-weight: 600;
-  font-size: 0.85rem;
+  font-size: 0.8rem;
   cursor: pointer;
   transition: var(--transition-fast);
 }
@@ -895,36 +930,45 @@ onUnmounted(() => {
   background: var(--primary);
   border-color: var(--primary);
   color: var(--text-inverse);
-  box-shadow: 0 0 16px var(--primary-glow);
+  box-shadow: 0 0 12px var(--primary-glow);
+}
+
+.filter-chip:focus-visible,
+.mini-chip:focus-visible,
+.meal-pill:focus-visible,
+.side-tab-btn:focus-visible,
+.plan-slot-card:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
 }
 
 .main-grid {
   display: grid;
-  grid-template-columns: 1.15fr 0.85fr;
-  gap: 1.25rem;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 0.9rem;
   align-items: start;
 }
 
 .spotlight-card,
-.add-form,
 .menu-panel {
   background: var(--bg-card);
   border: 1px solid var(--outline);
   border-radius: 22px;
-  padding: 1.35rem;
+  padding: 0.95rem 1.05rem;
   backdrop-filter: blur(12px);
 }
 
 .spotlight-card {
   display: flex;
   flex-direction: column;
-  gap: 1.15rem;
+  gap: 0.75rem;
+  min-width: 0;
 }
 
 .dish-showcase {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 0.65rem;
   transition: transform 0.15s ease;
 }
 
@@ -935,7 +979,7 @@ onUnmounted(() => {
 .dish-media {
   position: relative;
   width: 100%;
-  aspect-ratio: 16 / 10;
+  height: clamp(200px, 34dvh, 265px);
   border-radius: 16px;
   overflow: hidden;
   background: var(--bg-sidebar);
@@ -963,7 +1007,7 @@ onUnmounted(() => {
 }
 
 .fallback-emoji {
-  font-size: 4.5rem;
+  font-size: 4rem;
   filter: drop-shadow(0 6px 14px rgba(2, 6, 23, 0.14));
 }
 
@@ -979,15 +1023,15 @@ onUnmounted(() => {
 
 .fav-floating {
   position: absolute;
-  top: 12px;
-  right: 12px;
-  width: 40px;
-  height: 40px;
+  top: 10px;
+  right: 10px;
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
   border: 1px solid var(--outline-strong);
   background: var(--bg-card);
   color: var(--text);
-  font-size: 1.25rem;
+  font-size: 1.2rem;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1009,6 +1053,7 @@ onUnmounted(() => {
 
 .dish-info {
   text-align: center;
+  min-width: 0;
 }
 
 .dish-tags-row {
@@ -1017,37 +1062,38 @@ onUnmounted(() => {
   justify-content: center;
   flex-wrap: wrap;
   gap: 0.4rem;
-  margin-bottom: 0.45rem;
+  margin-bottom: 0.3rem;
 }
 
 .dish-cat-tag {
   display: inline-block;
-  padding: 0.25rem 0.7rem;
+  padding: 0.22rem 0.65rem;
   border-radius: 999px;
   background: var(--accent-soft);
   color: var(--accent);
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 700;
 }
 
 .dish-price-tag {
   display: inline-block;
-  padding: 0.25rem 0.7rem;
+  padding: 0.22rem 0.65rem;
   border-radius: 999px;
   background: var(--primary-soft);
   color: var(--primary);
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 700;
 }
 
 .dish-name {
   font-family: 'Manrope', sans-serif;
-  font-size: clamp(1.5rem, 3vw, 2.1rem);
+  font-size: clamp(1.25rem, 2.2vw, 1.65rem);
   font-weight: 800;
+  overflow-wrap: anywhere;
 }
 
 .empty-spotlight {
-  min-height: 220px;
+  min-height: 200px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1073,13 +1119,13 @@ onUnmounted(() => {
 
 .roll-btn {
   width: 100%;
-  padding: 1rem 1.25rem;
-  border-radius: 16px;
+  padding: 0.78rem 1.1rem;
+  border-radius: 14px;
   border: none;
   background: linear-gradient(135deg, var(--primary), var(--accent));
   color: var(--text-inverse);
   font-family: 'Manrope', sans-serif;
-  font-size: 1.05rem;
+  font-size: 0.96rem;
   font-weight: 800;
   cursor: pointer;
   transition: var(--transition-fast);
@@ -1097,18 +1143,18 @@ onUnmounted(() => {
 
 .history-box {
   border-top: 1px solid var(--outline);
-  padding-top: 0.9rem;
+  padding-top: 0.65rem;
 }
 
 .history-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 0.6rem;
+  margin-bottom: 0.45rem;
 }
 
 .history-head h3 {
-  font-size: 0.88rem;
+  font-size: 0.84rem;
   color: var(--text-dim);
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -1129,19 +1175,19 @@ onUnmounted(() => {
 .history-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.45rem;
+  gap: 0.4rem;
 }
 
 .history-chip {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  padding: 0.34rem 0.7rem;
+  padding: 0.3rem 0.65rem;
   border-radius: 999px;
   background: var(--bg-sidebar);
   border: 1px solid var(--outline);
   color: var(--text);
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   cursor: pointer;
   transition: var(--transition-fast);
 }
@@ -1165,26 +1211,60 @@ onUnmounted(() => {
 .side-panel {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.side-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+  padding: 0.3rem;
+  border-radius: 14px;
+  background: var(--bg-sidebar);
+  border: 1px solid var(--outline);
+}
+
+.side-tab-btn {
+  padding: 0.48rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: var(--transition-fast);
+}
+
+.side-tab-btn:hover {
+  color: var(--text);
+}
+
+.side-tab-btn.active {
+  background: var(--primary);
+  color: var(--text-inverse);
+  box-shadow: 0 0 12px var(--primary-glow);
 }
 
 .menu-panel h3 {
   font-family: 'Manrope', sans-serif;
-  font-size: 1.05rem;
+  font-size: 1rem;
   font-weight: 800;
 }
 
 .menu-panel {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 0.6rem;
+  min-width: 0;
 }
 
 .menu-list {
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
-  max-height: 280px;
+  gap: 0.42rem;
+  max-height: clamp(240px, calc(100dvh - 340px), 370px);
   overflow-y: auto;
   padding-right: 0.25rem;
 }
@@ -1194,7 +1274,7 @@ onUnmounted(() => {
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  padding: 0.45rem 0.65rem;
+  padding: 0.42rem 0.62rem;
   border-radius: 12px;
   background: var(--bg-sidebar);
   border: 1px solid transparent;
@@ -1215,7 +1295,7 @@ onUnmounted(() => {
   color: var(--text);
   cursor: pointer;
   text-align: left;
-  font-size: 0.88rem;
+  font-size: 0.86rem;
 }
 
 .menu-name {
@@ -1249,12 +1329,12 @@ onUnmounted(() => {
 .roll-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.65rem;
+  gap: 0.55rem;
   width: 100%;
 }
 
 .roll-actions .roll-btn {
-  flex: 1 1 210px;
+  flex: 1 1 200px;
 }
 
 .daily-plan-btn {
@@ -1262,10 +1342,10 @@ onUnmounted(() => {
   color: var(--text);
   border: 1px solid var(--outline);
   border-radius: 14px;
-  padding: 0.85rem 1.15rem;
+  padding: 0.75rem 1rem;
   font-weight: 700;
   cursor: pointer;
-  min-height: 48px;
+  min-height: 44px;
   transition: border-color 0.2s, background-color 0.2s;
 }
 
@@ -1281,8 +1361,8 @@ onUnmounted(() => {
 
 .daily-plan-box {
   width: 100%;
-  margin-top: 0.85rem;
-  padding: 0.85rem;
+  margin-top: 0.4rem;
+  padding: 0.75rem;
   border-radius: 16px;
   background: var(--bg-elevated);
   border: 1px solid var(--outline);
@@ -1291,8 +1371,8 @@ onUnmounted(() => {
 .daily-plan-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.55rem;
-  margin-top: 0.65rem;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
 }
 
 .plan-slot-card {
@@ -1300,7 +1380,7 @@ onUnmounted(() => {
   flex-direction: column;
   align-items: flex-start;
   gap: 0.2rem;
-  padding: 0.65rem 0.75rem;
+  padding: 0.6rem 0.7rem;
   border-radius: 12px;
   background: var(--bg-card);
   border: 1px solid var(--outline);
@@ -1323,7 +1403,7 @@ onUnmounted(() => {
 }
 
 .plan-slot-name {
-  font-size: 0.88rem;
+  font-size: 0.86rem;
   line-height: 1.3;
   word-break: break-word;
 }
@@ -1349,7 +1429,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 0.45rem;
-  padding: 0.45rem 0.7rem;
+  padding: 0.42rem 0.68rem;
   border-radius: 12px;
   background: var(--bg-input);
   border: 1px solid var(--outline);
@@ -1386,9 +1466,9 @@ onUnmounted(() => {
   color: var(--danger);
 }
 
-@media (max-width: 820px) {
+@media (max-width: 860px) {
   .main-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .food-header {
@@ -1403,7 +1483,11 @@ onUnmounted(() => {
 
 @media (max-width: 480px) {
   .daily-plan-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .meal-pill small {
+    display: none;
   }
 }
 </style>

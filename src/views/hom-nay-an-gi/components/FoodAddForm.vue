@@ -117,23 +117,29 @@ const emit = defineEmits<{
 .add-form {
   display: flex;
   flex-direction: column;
-  gap: 0.85rem;
+  gap: 0.65rem;
+  padding: 0.95rem 1.05rem;
+  background: var(--bg-card);
+  border: 1px solid var(--outline);
+  border-radius: 22px;
+  min-width: 0;
 }
 
 .add-form h2 {
   font-family: 'Manrope', sans-serif;
-  font-size: 1.05rem;
+  font-size: 1.02rem;
   font-weight: 800;
 }
 
 .field {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  gap: 0.3rem;
+  min-width: 0;
 }
 
 .field span {
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   color: var(--text-dim);
   font-weight: 600;
 }
@@ -141,12 +147,13 @@ const emit = defineEmits<{
 .field input,
 .field select {
   width: 100%;
-  padding: 0.65rem 0.8rem;
+  min-width: 0;
+  padding: 0.55rem 0.72rem;
   border-radius: 12px;
   background: var(--bg-sidebar);
   border: 1px solid var(--outline);
   color: var(--text);
-  font-size: 0.9rem;
+  font-size: 0.86rem;
   outline: none;
 }
 
@@ -157,8 +164,8 @@ const emit = defineEmits<{
 
 .form-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.65rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
 }
 
 .msg-error {
@@ -172,7 +179,7 @@ const emit = defineEmits<{
 }
 
 .submit-btn {
-  padding: 0.78rem;
+  padding: 0.72rem;
   border-radius: 12px;
   background: var(--bg-sidebar);
   border: 1px solid var(--primary);
@@ -185,5 +192,11 @@ const emit = defineEmits<{
 .submit-btn:hover {
   background: var(--primary);
   color: var(--text-inverse);
+}
+
+@media (max-width: 400px) {
+  .form-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 </style>

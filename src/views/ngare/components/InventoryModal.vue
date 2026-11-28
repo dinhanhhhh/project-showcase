@@ -364,7 +364,7 @@ const activeTab = ref<'items' | 'skills' | 'achievements'>('items')
 
 @media (max-width: 580px) {
   .ach-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

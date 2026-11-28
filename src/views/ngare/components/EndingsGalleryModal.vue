@@ -243,7 +243,7 @@ const activeTab = ref<'endings' | 'hall'>('endings')
 
 @media (max-width: 600px) {
   .gallery-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

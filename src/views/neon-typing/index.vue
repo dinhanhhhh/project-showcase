@@ -634,9 +634,10 @@ async function copyTypingResult() {
 .typing-page {
   min-height: 100dvh;
   width: 100%;
+  overflow-x: clip;
   background: var(--bg);
   color: var(--text);
-  padding: 1.25rem;
+  padding: 0.75rem 1.1rem 1rem;
   display: flex;
   justify-content: center;
   font-family: 'Inter', sans-serif;
@@ -644,31 +645,32 @@ async function copyTypingResult() {
 
 .typing-shell {
   width: 100%;
-  max-width: 900px;
+  max-width: 960px;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 0.7rem;
 }
 
 .top-nav {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.75rem;
   flex-wrap: wrap;
 }
 
 .back-btn,
 .sound-btn {
-  padding: 0.5rem 0.95rem;
+  padding: 0.44rem 0.85rem;
   border-radius: 12px;
   background: var(--bg-card);
   border: 1px solid var(--outline);
   color: var(--primary);
   text-decoration: none;
   font-weight: 600;
-  font-size: 0.85rem;
+  font-size: 0.84rem;
   cursor: pointer;
+  flex-shrink: 0;
 }
 
 .sound-btn.muted {
@@ -678,16 +680,18 @@ async function copyTypingResult() {
 .title-block {
   text-align: center;
   flex: 1;
+  min-width: 0;
 }
 
 .title-block h1 {
   font-family: 'Manrope', sans-serif;
-  font-size: clamp(1.35rem, 2.8vw, 1.9rem);
+  font-size: clamp(1.25rem, 2.5vw, 1.7rem);
   font-weight: 800;
+  line-height: 1.15;
 }
 
 .title-block p {
-  font-size: 0.84rem;
+  font-size: 0.78rem;
   color: var(--text-dim);
 }
 
@@ -732,19 +736,19 @@ async function copyTypingResult() {
 .stats-bar {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 0.75rem;
-  padding: 1rem 1.2rem;
+  gap: 0.6rem;
+  padding: 0.72rem 1rem;
 }
 
 .stat-cell {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.2rem;
+  gap: 0.15rem;
 }
 
 .stat-cell .label {
-  font-size: 0.66rem;
+  font-size: 0.64rem;
   letter-spacing: 1px;
   color: var(--text-dim);
   font-weight: 700;
@@ -753,7 +757,7 @@ async function copyTypingResult() {
 
 .stat-cell .val {
   font-family: 'Manrope', sans-serif;
-  font-size: 1.45rem;
+  font-size: 1.32rem;
   font-weight: 800;
 }
 
@@ -806,10 +810,10 @@ async function copyTypingResult() {
 }
 
 .arena-card {
-  padding: 2rem 1.75rem;
+  padding: 1.45rem 1.5rem;
   display: flex;
   flex-direction: column;
-  gap: 1.4rem;
+  gap: 1.05rem;
 }
 
 .recent-strip {
@@ -963,21 +967,21 @@ async function copyTypingResult() {
 }
 
 .result-card {
-  padding: 2.25rem 1.75rem;
+  padding: 1.25rem 1.4rem;
   text-align: center;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1.35rem;
+  gap: 0.85rem;
 }
 
 .result-badge {
-  padding: 0.3rem 0.85rem;
+  padding: 0.26rem 0.8rem;
   border-radius: 999px;
   background: var(--primary-soft);
   border: 1px solid var(--outline-strong);
   color: var(--primary);
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   font-weight: 800;
   letter-spacing: 1px;
 }
@@ -986,33 +990,33 @@ async function copyTypingResult() {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 1.4rem;
+  gap: 1.1rem;
   flex-wrap: wrap;
 }
 
 .rank-emblem {
-  width: 78px;
-  height: 78px;
-  border-radius: 20px;
+  width: 64px;
+  height: 64px;
+  border-radius: 16px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   background: var(--bg-sidebar);
   border: 2px solid var(--primary);
-  box-shadow: 0 0 24px var(--primary-glow);
+  box-shadow: 0 0 22px var(--primary-glow);
 }
 
 .rank-emblem span {
-  font-size: 0.62rem;
-  letter-spacing: 1.2px;
+  font-size: 0.58rem;
+  letter-spacing: 1.1px;
   color: var(--text-dim);
   font-weight: 700;
 }
 
 .rank-emblem strong {
   font-family: 'Manrope', sans-serif;
-  font-size: 2rem;
+  font-size: 1.75rem;
   line-height: 1;
   color: var(--primary);
 }
@@ -1036,71 +1040,71 @@ async function copyTypingResult() {
 
 .result-wpm {
   font-family: 'Manrope', sans-serif;
-  font-size: clamp(2.8rem, 7vw, 4.2rem);
+  font-size: clamp(2.3rem, 5.5vw, 3.3rem);
   font-weight: 800;
   color: var(--primary);
   line-height: 1;
 }
 
 .result-wpm span {
-  font-size: 1.25rem;
+  font-size: 1.05rem;
   color: var(--text-dim);
 }
 
 .result-grid {
   width: 100%;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.75rem;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.65rem;
 }
 
 .res-box {
   background: var(--bg-sidebar);
   border: 1px solid var(--outline);
-  border-radius: 14px;
-  padding: 0.9rem;
+  border-radius: 13px;
+  padding: 0.68rem 0.75rem;
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
+  gap: 0.16rem;
 }
 
 .res-box span {
-  font-size: 0.78rem;
+  font-size: 0.74rem;
   color: var(--text-dim);
 }
 
 .res-box strong {
   font-family: 'Manrope', sans-serif;
-  font-size: 1.15rem;
+  font-size: 1.05rem;
 }
 
 .result-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 0.75rem;
+  gap: 0.65rem;
 }
 
 .cta-retry {
-  padding: 0.9rem 2rem;
-  border-radius: 14px;
+  padding: 0.7rem 1.6rem;
+  border-radius: 13px;
   border: none;
   background: linear-gradient(135deg, var(--primary), var(--accent));
   color: var(--text-inverse);
   font-family: 'Manrope', sans-serif;
-  font-size: 1rem;
+  font-size: 0.94rem;
   font-weight: 800;
   cursor: pointer;
 }
 
 .cta-copy {
-  padding: 0.9rem 1.35rem;
-  border-radius: 14px;
+  padding: 0.7rem 1.2rem;
+  border-radius: 13px;
   background: var(--bg-card);
   border: 1px solid var(--outline-strong);
   color: var(--primary);
   font-family: 'Manrope', sans-serif;
-  font-size: 0.95rem;
+  font-size: 0.9rem;
   font-weight: 700;
   cursor: pointer;
 }
@@ -1181,7 +1185,13 @@ async function copyTypingResult() {
   }
 
   .result-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 420px) {
+  .result-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

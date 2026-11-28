@@ -115,20 +115,22 @@ const emit = defineEmits<{
 <style scoped>
 .stage {
   flex: 1;
-  min-height: 360px;
+  min-height: clamp(320px, 52dvh, 430px);
   display: flex;
   align-items: stretch;
+  min-width: 0;
 }
 
 .quiz-card {
   width: 100%;
+  min-width: 0;
   background: var(--bg-card);
   border: 1px solid var(--outline);
-  border-radius: 24px;
-  padding: 1.5rem;
+  border-radius: 22px;
+  padding: 1.15rem 1.3rem;
   display: flex;
   flex-direction: column;
-  gap: 1.15rem;
+  gap: 0.85rem;
   box-shadow: var(--shadow-card);
 }
 
@@ -141,20 +143,20 @@ const emit = defineEmits<{
 }
 
 .topic-badge {
-  padding: 0.3rem 0.75rem;
+  padding: 0.25rem 0.7rem;
   border-radius: 999px;
   background: var(--primary-soft);
   color: var(--primary);
-  font-size: 0.78rem;
+  font-size: 0.74rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
 
 .diff-badge {
-  padding: 0.25rem 0.65rem;
+  padding: 0.22rem 0.6rem;
   border-radius: 999px;
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   font-weight: 700;
   background: var(--accent-soft);
   color: var(--accent);
@@ -162,40 +164,46 @@ const emit = defineEmits<{
 
 .index-badge {
   margin-left: auto;
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   color: var(--text-dim);
   font-weight: 700;
 }
 
 .quiz-question {
   font-family: 'Manrope', sans-serif;
-  font-size: clamp(1.15rem, 2.5vw, 1.55rem);
+  font-size: clamp(1.08rem, 2.2vw, 1.38rem);
   font-weight: 800;
-  line-height: 1.38;
+  line-height: 1.35;
   color: var(--text);
 }
 
 .quiz-options {
-  display: flex;
-  flex-direction: column;
-  gap: 0.65rem;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
 }
 
 .quiz-opt-btn {
   width: 100%;
+  min-width: 0;
   display: flex;
   align-items: flex-start;
-  gap: 0.75rem;
-  padding: 0.85rem 1rem;
-  border-radius: 14px;
+  gap: 0.65rem;
+  padding: 0.72rem 0.88rem;
+  border-radius: 13px;
   background: var(--bg-sidebar);
   border: 1.5px solid var(--outline);
   color: var(--text);
   text-align: left;
   cursor: pointer;
   transition: var(--transition-fast);
-  font-size: 0.92rem;
-  line-height: 1.45;
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
+.quiz-opt-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
 }
 
 .quiz-opt-btn:hover:not(:disabled) {
@@ -213,52 +221,60 @@ const emit = defineEmits<{
 }
 
 .opt-letter {
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   flex-shrink: 0;
-  border-radius: 8px;
+  border-radius: 7px;
   background: var(--bg-card);
   border: 1px solid var(--outline);
   display: flex;
   align-items: center;
   justify-content: center;
   font-weight: 800;
-  font-size: 0.8rem;
+  font-size: 0.76rem;
   color: var(--primary);
 }
 
 .opt-text {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .quiz-feedback {
   background: var(--bg-sidebar);
   border: 1px solid var(--outline-strong);
-  border-radius: 16px;
-  padding: 1rem 1.15rem;
+  border-radius: 14px;
+  padding: 0.8rem 1rem;
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
+  gap: 0.45rem;
 }
 
 .quiz-feedback strong {
   color: var(--primary);
-  font-size: 0.92rem;
+  font-size: 0.88rem;
 }
 
 .quiz-feedback ul {
   padding-left: 1.15rem;
   color: var(--text-dim);
-  font-size: 0.88rem;
-  line-height: 1.5;
+  font-size: 0.84rem;
+  line-height: 1.45;
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: 0.2rem;
 }
 
 .quiz-next-btn {
   align-self: flex-end;
-  margin-top: 0.25rem;
+  margin-top: 0.15rem;
+}
+
+@media (max-width: 680px) {
+  .quiz-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .done-card {

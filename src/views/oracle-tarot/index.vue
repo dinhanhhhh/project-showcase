@@ -369,6 +369,7 @@ onUnmounted(() => {
         <div
           v-else
           class="spread-stage"
+          :class="{ 'is-single': spreadMode === 1 }"
         >
           <div
             class="cards-row"
@@ -494,75 +495,80 @@ onUnmounted(() => {
 .oracle-page {
   min-height: 100dvh;
   width: 100%;
+  overflow-x: clip;
   background:
     radial-gradient(circle at 50% 0%, var(--accent-soft) 0%, transparent 50%),
     radial-gradient(circle at 85% 90%, var(--primary-soft) 0%, transparent 45%),
     var(--bg);
   color: var(--text);
-  padding: 1.25rem;
+  padding: 0.75rem 1.1rem 1rem;
   font-family: 'Inter', sans-serif;
 }
 
 .oracle-shell {
-  max-width: 960px;
+  max-width: 1180px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
+  gap: 0.8rem;
 }
 
 .oracle-topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.75rem;
   flex-wrap: wrap;
 }
 
 .back-btn {
-  padding: 0.5rem 0.95rem;
+  padding: 0.45rem 0.88rem;
   border-radius: 12px;
   background: var(--bg-card);
   border: 1px solid var(--outline);
   color: var(--primary);
   text-decoration: none;
   font-weight: 600;
-  font-size: 0.86rem;
+  font-size: 0.84rem;
+  flex-shrink: 0;
 }
 
 .header-copy {
   text-align: center;
   flex: 1;
+  min-width: 0;
 }
 
 .header-copy h1 {
   font-family: 'Manrope', sans-serif;
-  font-size: clamp(1.45rem, 3vw, 2.05rem);
+  font-size: clamp(1.3rem, 2.6vw, 1.78rem);
   font-weight: 800;
+  line-height: 1.15;
 }
 
 .header-copy p {
   color: var(--text-dim);
-  font-size: 0.86rem;
-  margin-top: 0.2rem;
+  font-size: 0.8rem;
+  margin-top: 0.12rem;
 }
 
 .mode-switch {
   display: flex;
   gap: 0.25rem;
-  padding: 0.25rem;
+  padding: 0.22rem;
   border-radius: 12px;
   background: var(--bg-sidebar);
   border: 1px solid var(--outline);
+  flex-shrink: 0;
 }
 
 .mode-switch button {
-  padding: 0.45rem 0.8rem;
+  padding: 0.4rem 0.74rem;
   border-radius: 9px;
   border: none;
   background: transparent;
   color: var(--text-dim);
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 700;
   cursor: pointer;
 }
@@ -573,22 +579,22 @@ onUnmounted(() => {
 }
 
 .intention-bar {
-  padding: 0.75rem 1rem;
+  padding: 0.55rem 0.85rem;
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.65rem;
   flex-wrap: wrap;
 }
 
 .question-input {
   flex: 1;
   min-width: min(100%, 240px);
-  padding: 0.58rem 0.9rem;
-  border-radius: 12px;
+  padding: 0.5rem 0.85rem;
+  border-radius: 11px;
   background: var(--bg-input);
   border: 1px solid var(--outline);
   color: var(--text);
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   outline: none;
 }
 
@@ -597,12 +603,12 @@ onUnmounted(() => {
 }
 
 .reversed-toggle {
-  padding: 0.55rem 0.95rem;
-  border-radius: 12px;
+  padding: 0.48rem 0.85rem;
+  border-radius: 11px;
   background: var(--bg-card);
   border: 1px solid var(--outline);
   color: var(--text-dim);
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
@@ -619,33 +625,40 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   align-items: center;
+  width: 100%;
 }
 
 .deck-center {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1.5rem;
-  padding: 1.25rem 0;
+  gap: 1rem;
+  padding: 0.45rem 0;
 }
 
 .tarot-card-btn {
-  width: 215px;
-  height: 320px;
+  width: clamp(168px, 26dvh, 205px);
+  height: clamp(248px, 38dvh, 302px);
   padding: 0;
-  border-radius: 22px;
+  border-radius: 20px;
   background: var(--bg-card);
   border: 2px solid var(--outline-strong);
   color: var(--accent);
   cursor: pointer;
   position: relative;
   overflow: hidden;
-  box-shadow: 0 24px 55px rgba(0, 0, 0, 0.45), 0 0 32px var(--accent-glow);
+  box-shadow: 0 20px 45px rgba(0, 0, 0, 0.42), 0 0 28px var(--accent-glow);
   transition: transform 0.3s ease;
 }
 
+.tarot-card-btn:focus-visible,
+.flip-wrapper:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
 .tarot-card-btn:hover {
-  transform: translateY(-8px) scale(1.02);
+  transform: translateY(-6px) scale(1.02);
 }
 
 .tarot-card-btn.shuffling {
@@ -676,17 +689,17 @@ onUnmounted(() => {
 }
 
 .center-eye {
-  font-size: 2.5rem;
+  font-size: 2.3rem;
   color: var(--primary);
   text-shadow: 0 0 18px var(--primary-glow);
 }
 
 .tap-hint {
   position: absolute;
-  bottom: 22px;
-  font-size: 0.78rem;
+  bottom: 18px;
+  font-size: 0.76rem;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
   color: var(--text-dim);
 }
 
@@ -695,20 +708,20 @@ onUnmounted(() => {
   flex-wrap: wrap;
   justify-content: center;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.65rem;
 }
 
 .draw-cta {
-  padding: 0.88rem 1.85rem;
+  padding: 0.68rem 1.45rem;
   border-radius: 999px;
   border: none;
   background: linear-gradient(135deg, var(--primary), var(--accent));
   color: var(--text-inverse);
   font-family: 'Manrope', sans-serif;
-  font-size: 0.96rem;
+  font-size: 0.88rem;
   font-weight: 800;
   cursor: pointer;
-  box-shadow: 0 10px 30px var(--accent-glow);
+  box-shadow: 0 10px 26px var(--accent-glow);
   transition: var(--transition-fast);
 }
 
@@ -723,42 +736,64 @@ onUnmounted(() => {
 
 .spread-stage {
   width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1.75rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 1.1rem;
+}
+
+.spread-stage.is-single {
+  grid-template-columns: minmax(210px, 270px) minmax(0, 1fr);
 }
 
 .cards-row {
   display: flex;
   justify-content: center;
-  gap: 1.35rem;
+  gap: 0.85rem;
   flex-wrap: wrap;
+  width: 100%;
+  min-width: 0;
+}
+
+.cards-row.is-three {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.7rem;
 }
 
 .card-slot {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.55rem;
+  gap: 0.45rem;
   perspective: 1200px;
+  min-width: 0;
 }
 
 .slot-label {
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   font-weight: 800;
   text-transform: uppercase;
-  letter-spacing: 1.2px;
+  letter-spacing: 1px;
   color: var(--primary);
+  text-align: center;
 }
 
 .flip-wrapper {
-  width: 196px;
-  height: 288px;
+  width: 100%;
+  max-width: 186px;
+  height: clamp(218px, 37dvh, 276px);
   position: relative;
   transform-style: preserve-3d;
   transition: transform 0.65s cubic-bezier(0.34, 1.56, 0.64, 1);
   cursor: pointer;
+  border-radius: 18px;
+}
+
+.spread-stage.is-single .flip-wrapper {
+  width: clamp(180px, 28dvh, 212px);
+  max-width: 212px;
+  height: clamp(256px, 42dvh, 308px);
 }
 
 .flip-wrapper.flipped {
@@ -767,20 +802,20 @@ onUnmounted(() => {
 
 .flip-wrapper.active .face-front {
   border-color: var(--primary);
-  box-shadow: 0 0 28px var(--primary-glow);
+  box-shadow: 0 0 24px var(--primary-glow);
 }
 
 .face {
   position: absolute;
   inset: 0;
   backface-visibility: hidden;
-  border-radius: 20px;
+  border-radius: 18px;
   border: 1.5px solid var(--outline);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 1.25rem;
+  padding: 0.9rem 0.75rem;
   text-align: center;
   box-shadow: var(--shadow-card);
 }
@@ -792,7 +827,7 @@ onUnmounted(() => {
 .face-front {
   transform: rotateY(180deg);
   background: linear-gradient(160deg, var(--bg-card) 0%, var(--bg-sidebar) 100%);
-  gap: 0.65rem;
+  gap: 0.45rem;
 }
 
 .face-front.is-reversed {
@@ -801,31 +836,31 @@ onUnmounted(() => {
 
 .reversed-pill {
   position: absolute;
-  top: 10px;
-  right: 10px;
-  padding: 0.14rem 0.48rem;
+  top: 8px;
+  right: 8px;
+  padding: 0.12rem 0.42rem;
   border-radius: 999px;
   background: var(--accent-soft);
   border: 1px solid var(--accent-glow);
   color: var(--accent);
-  font-size: 0.68rem;
+  font-size: 0.64rem;
   font-weight: 800;
 }
 
 .roman-num {
   position: absolute;
-  top: 12px;
-  left: 14px;
+  top: 10px;
+  left: 11px;
   font-family: 'Manrope', sans-serif;
-  font-size: 0.78rem;
+  font-size: 0.72rem;
   font-weight: 800;
-  letter-spacing: 2px;
+  letter-spacing: 1.5px;
   color: var(--accent);
 }
 
 .card-emoji {
-  font-size: 3.6rem;
-  filter: drop-shadow(0 0 14px var(--primary-glow));
+  font-size: clamp(2.5rem, 4.5vw, 3.3rem);
+  filter: drop-shadow(0 0 12px var(--primary-glow));
   transition: transform 0.4s ease;
 }
 
@@ -835,15 +870,16 @@ onUnmounted(() => {
 
 .card-title {
   font-family: 'Manrope', sans-serif;
-  font-size: 1.05rem;
-  line-height: 1.3;
+  font-size: 0.94rem;
+  line-height: 1.25;
   color: var(--text);
+  overflow-wrap: anywhere;
 }
 
 .card-element {
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   color: var(--text-dim);
-  padding: 0.2rem 0.6rem;
+  padding: 0.16rem 0.52rem;
   border-radius: 99px;
   background: var(--bg-input);
   border: 1px solid var(--outline);
@@ -851,12 +887,12 @@ onUnmounted(() => {
 
 .reading-panel {
   width: 100%;
-  max-width: 720px;
-  padding: 1.65rem;
+  min-width: 0;
+  padding: 1.05rem 1.2rem;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
-  text-align: center;
+  gap: 0.68rem;
+  text-align: left;
 }
 
 .reading-head {
@@ -868,30 +904,31 @@ onUnmounted(() => {
 }
 
 .reading-tag {
-  padding: 0.25rem 0.75rem;
+  padding: 0.22rem 0.68rem;
   border-radius: 999px;
   background: var(--accent-soft);
   color: var(--accent);
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   font-weight: 800;
   text-transform: uppercase;
 }
 
 .reading-el {
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   color: var(--text-dim);
 }
 
 .reading-name {
   font-family: 'Manrope', sans-serif;
-  font-size: 1.55rem;
+  font-size: 1.32rem;
   font-weight: 800;
+  line-height: 1.2;
 }
 
 .reading-quote {
-  font-size: 1.15rem;
+  font-size: 0.98rem;
   font-style: italic;
-  line-height: 1.6;
+  line-height: 1.5;
   color: var(--text);
 }
 
@@ -899,8 +936,8 @@ onUnmounted(() => {
 .summary-box {
   background: var(--bg-sidebar);
   border: 1px solid var(--outline);
-  border-radius: 14px;
-  padding: 1rem 1.15rem;
+  border-radius: 13px;
+  padding: 0.72rem 0.92rem;
   text-align: left;
 }
 
@@ -911,36 +948,36 @@ onUnmounted(() => {
 
 .advice-title {
   display: block;
-  font-size: 0.72rem;
+  font-size: 0.69rem;
   font-weight: 800;
   letter-spacing: 1px;
   color: var(--primary);
-  margin-bottom: 0.35rem;
+  margin-bottom: 0.25rem;
 }
 
 .advice-box p,
 .summary-box p {
-  font-size: 0.92rem;
-  line-height: 1.55;
+  font-size: 0.86rem;
+  line-height: 1.48;
   color: var(--text-dim);
 }
 
 .reading-actions {
   display: flex;
-  justify-content: center;
-  gap: 0.75rem;
+  justify-content: flex-start;
+  gap: 0.55rem;
   flex-wrap: wrap;
-  margin-top: 0.25rem;
+  margin-top: 0.15rem;
 }
 
 .reset-btn {
-  padding: 0.82rem 1.3rem;
+  padding: 0.62rem 1.05rem;
   border-radius: 999px;
   background: var(--bg-sidebar);
   border: 1px solid var(--outline);
   color: var(--text-dim);
   font-weight: 700;
-  font-size: 0.88rem;
+  font-size: 0.82rem;
   cursor: pointer;
 }
 
@@ -949,7 +986,27 @@ onUnmounted(() => {
   color: var(--primary);
 }
 
+@media (max-width: 920px) {
+  .spread-stage,
+  .spread-stage.is-single {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  .reading-panel {
+    text-align: center;
+  }
+
+  .reading-actions {
+    justify-content: center;
+  }
+}
+
 @media (max-width: 640px) {
+  .oracle-page {
+    padding: 0.75rem 0.75rem 1.5rem;
+  }
+
   .oracle-topbar {
     justify-content: space-between;
   }
@@ -957,6 +1014,22 @@ onUnmounted(() => {
   .header-copy {
     order: 3;
     flex-basis: 100%;
+  }
+
+  .cards-row.is-three {
+    gap: 0.5rem;
+  }
+
+  .flip-wrapper {
+    height: 196px;
+  }
+
+  .card-title {
+    font-size: 0.8rem;
+  }
+
+  .card-emoji {
+    font-size: 2.1rem;
   }
 }
 

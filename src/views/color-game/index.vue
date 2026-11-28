@@ -535,117 +535,126 @@ onUnmounted(() => {
         v-else
         class="studio-card"
       >
-        <div class="code-display">
-          <div class="code-header-row">
-            <span class="code-eyebrow">
-              MÃ MÀU MỤC TIÊU ({{ colorFormat.toUpperCase() }})
-            </span>
-            <button
-              type="button"
-              class="copy-code-btn"
-              @click="copyTargetCode"
-            >
-              {{ isCopied ? '✅ Đã chép' : '📋 Copy mã' }}
-            </button>
-          </div>
-          <div class="target-code">
-            {{ displayCode }}
-          </div>
+        <div class="studio-workspace">
+          <div class="studio-info-col">
+            <div class="code-display">
+              <div class="code-header-row">
+                <span class="code-eyebrow">
+                  MÃ MÀU MỤC TIÊU ({{ colorFormat.toUpperCase() }})
+                </span>
+                <button
+                  type="button"
+                  class="copy-code-btn"
+                  @click="copyTargetCode"
+                >
+                  {{ isCopied ? '✅ Đã chép' : '📋 Copy mã' }}
+                </button>
+              </div>
+              <div class="target-code">
+                {{ displayCode }}
+              </div>
 
-          <div class="format-acc-strip">
-            <span
-              v-for="stat in formatAccuracies"
-              :key="stat.format"
-              class="acc-pill"
-              :class="{ active: stat.format === colorFormat }"
-            >
-              {{ stat.label }}:
-              <strong>{{ stat.attempts > 0 ? `${stat.accuracy}%` : '—' }}</strong>
-            </span>
-          </div>
+              <div class="format-acc-strip">
+                <span
+                  v-for="stat in formatAccuracies"
+                  :key="stat.format"
+                  class="acc-pill"
+                  :class="{ active: stat.format === colorFormat }"
+                >
+                  {{ stat.label }}:
+                  <strong>{{ stat.attempts > 0 ? `${stat.accuracy}%` : '—' }}</strong>
+                </span>
+              </div>
 
-          <ColorChannelBars
-            :color-format="colorFormat"
-            :target="target"
-          />
-        </div>
-
-        <div
-          class="color-grid"
-          :class="`cols-${gridSize === 4 ? 2 : 3}`"
-        >
-          <button
-            v-for="(item, idx) in options"
-            :key="item.hex"
-            type="button"
-            class="color-tile"
-            :class="{
-              eliminated: eliminatedHexes[item.hex],
-              winner: isRoundWon && item.hex === target.hex,
-            }"
-            :style="{ backgroundColor: item.rgb }"
-            :aria-label="`Ô màu ${idx + 1} (Phím ${idx + 1})`"
-            @click="handlePick(item)"
-          >
-            <span class="tile-hotkey">{{ idx + 1 }}</span>
-            <span
-              v-if="eliminatedHexes[item.hex] || isRoundWon"
-              class="tile-code"
-            >
-              {{ isRoundWon && item.hex === target.hex ? '✓ ' : '✕ ' }}{{ formatColorSwatch(item, colorFormat) }}
-            </span>
-          </button>
-        </div>
-
-        <div class="footer-bar">
-          <p
-            class="status-msg"
-            :class="statusType"
-          >
-            {{ statusText }}
-          </p>
-          <div class="footer-actions">
-            <button
-              type="button"
-              class="lifeline-btn"
-              :disabled="!canUseLifeline"
-              @click="useLifeline"
-            >
-              🪄 50:50 ({{ lifelinesLeft }})
-            </button>
-            <button
-              type="button"
-              class="skip-btn"
-              @click="gameMode === 'time_attack' ? resetSession() : startNewRound()"
-            >
-              {{ gameMode === 'time_attack' ? '🔄 Làm mới' : '🔄 Đổi màu' }}
-            </button>
-          </div>
-        </div>
-
-        <div
-          v-if="solvedSwatches.length > 0"
-          class="palette-strip"
-        >
-          <div class="palette-strip-left">
-            <span class="palette-label">🎨 Bảng màu đã giải ({{ solvedSwatches.length }}):</span>
-            <div class="palette-dots">
-              <span
-                v-for="(sw, idx) in solvedSwatches"
-                :key="`${sw.hex}-${idx}`"
-                class="palette-dot"
-                :style="{ backgroundColor: sw.rgb }"
-                :title="sw.hex"
+              <ColorChannelBars
+                :color-format="colorFormat"
+                :target="target"
               />
             </div>
+
+            <div class="footer-bar">
+              <p
+                class="status-msg"
+                :class="statusType"
+              >
+                {{ statusText }}
+              </p>
+              <div class="footer-actions">
+                <button
+                  type="button"
+                  class="lifeline-btn"
+                  :disabled="!canUseLifeline"
+                  @click="useLifeline"
+                >
+                  🪄 50:50 ({{ lifelinesLeft }})
+                </button>
+                <button
+                  type="button"
+                  class="skip-btn"
+                  @click="gameMode === 'time_attack' ? resetSession() : startNewRound()"
+                >
+                  {{ gameMode === 'time_attack' ? '🔄 Làm mới' : '🔄 Đổi màu' }}
+                </button>
+              </div>
+            </div>
+
+            <div
+              v-if="solvedSwatches.length > 0"
+              class="palette-strip"
+            >
+              <div class="palette-strip-left">
+                <span class="palette-label">🎨 Đã giải ({{ solvedSwatches.length }}):</span>
+                <div class="palette-dots">
+                  <span
+                    v-for="(sw, idx) in solvedSwatches"
+                    :key="`${sw.hex}-${idx}`"
+                    class="palette-dot"
+                    :style="{ backgroundColor: sw.rgb }"
+                    :title="sw.hex"
+                  />
+                </div>
+              </div>
+              <button
+                type="button"
+                class="copy-code-btn"
+                @click="copySolvedPalette"
+              >
+                {{ isCopiedPalette ? '✅ Đã chép' : '📋 Chép bảng màu' }}
+              </button>
+            </div>
           </div>
-          <button
-            type="button"
-            class="copy-code-btn"
-            @click="copySolvedPalette"
-          >
-            {{ isCopiedPalette ? '✅ Đã chép' : '📋 Chép bảng màu' }}
-          </button>
+
+          <div class="studio-grid-col">
+            <div
+              class="color-grid"
+              :class="[
+                `cols-${gridSize === 4 ? 2 : 3}`,
+                { 'is-nine': gridSize === 9 },
+              ]"
+            >
+              <button
+                v-for="(item, idx) in options"
+                :key="item.hex"
+                type="button"
+                class="color-tile"
+                :class="{
+                  eliminated: eliminatedHexes[item.hex],
+                  winner: isRoundWon && item.hex === target.hex,
+                }"
+                :style="{ backgroundColor: item.rgb }"
+                :aria-label="`Ô màu ${idx + 1} (Phím ${idx + 1})`"
+                @click="handlePick(item)"
+              >
+                <span class="tile-hotkey">{{ idx + 1 }}</span>
+                <span
+                  v-if="eliminatedHexes[item.hex] || isRoundWon"
+                  class="tile-code"
+                >
+                  {{ isRoundWon && item.hex === target.hex ? '✓ ' : '✕ ' }}{{ formatColorSwatch(item, colorFormat) }}
+                </span>
+              </button>
+            </div>
+          </div>
         </div>
       </main>
     </div>
@@ -655,39 +664,42 @@ onUnmounted(() => {
 <style scoped>
 .color-page {
   min-height: 100dvh;
+  width: 100%;
+  overflow-x: clip;
   background: var(--bg);
   color: var(--text);
-  padding: 1.25rem;
+  padding: 0.75rem 1.1rem 1rem;
   font-family: 'Inter', sans-serif;
 }
 
 .color-shell {
-  max-width: 860px;
+  max-width: 1120px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 0.65rem;
 }
 
 .top-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.75rem;
   flex-wrap: wrap;
 }
 
 .back-btn,
 .sound-btn {
-  padding: 0.5rem 0.95rem;
+  padding: 0.44rem 0.85rem;
   border-radius: 12px;
   background: var(--bg-card);
   border: 1px solid var(--outline);
   color: var(--primary);
   text-decoration: none;
   font-weight: 600;
-  font-size: 0.86rem;
+  font-size: 0.84rem;
   cursor: pointer;
+  flex-shrink: 0;
 }
 
 .sound-btn.muted {
@@ -697,23 +709,25 @@ onUnmounted(() => {
 .title-wrap {
   text-align: center;
   flex: 1;
+  min-width: 0;
 }
 
 .title-wrap h1 {
   font-family: 'Manrope', sans-serif;
-  font-size: clamp(1.35rem, 2.8vw, 1.85rem);
+  font-size: clamp(1.25rem, 2.5vw, 1.68rem);
   font-weight: 800;
+  line-height: 1.15;
 }
 
 .title-wrap p {
-  font-size: 0.84rem;
+  font-size: 0.8rem;
   color: var(--text-dim);
 }
 
 .metrics-strip {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.65rem;
+  gap: 0.55rem;
 }
 
 .metrics-strip.four-cols {
@@ -721,8 +735,8 @@ onUnmounted(() => {
 }
 
 .metric-pill {
-  padding: 0.55rem 0.85rem;
-  border-radius: 14px;
+  padding: 0.42rem 0.7rem;
+  border-radius: 13px;
   background: var(--bg-card);
   border: 1px solid var(--outline);
   display: flex;
@@ -731,7 +745,7 @@ onUnmounted(() => {
 }
 
 .metric-pill span {
-  font-size: 0.68rem;
+  font-size: 0.66rem;
   color: var(--text-dim);
   text-transform: uppercase;
   font-weight: 700;
@@ -739,7 +753,7 @@ onUnmounted(() => {
 
 .metric-pill strong {
   font-family: 'Manrope', sans-serif;
-  font-size: 1.15rem;
+  font-size: 1.08rem;
   color: var(--primary);
 }
 
@@ -830,18 +844,37 @@ onUnmounted(() => {
 .studio-card {
   background: var(--bg-card);
   border: 1px solid var(--outline);
-  border-radius: 24px;
-  padding: 1.5rem;
+  border-radius: 22px;
+  padding: 1rem 1.15rem;
   display: flex;
   flex-direction: column;
-  gap: 1.3rem;
+  gap: 0.9rem;
   box-shadow: var(--shadow-card);
+}
+
+.studio-workspace {
+  display: grid;
+  grid-template-columns: minmax(290px, 0.92fr) minmax(0, 1.08fr);
+  gap: 1rem;
+  align-items: stretch;
+}
+
+.studio-info-col,
+.studio-grid-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.studio-grid-col {
+  justify-content: center;
 }
 
 .summary-card {
   text-align: center;
   align-items: center;
-  padding: 2.2rem 1.5rem;
+  padding: 1.65rem 1.35rem;
 }
 
 .summary-badge {
@@ -908,29 +941,29 @@ onUnmounted(() => {
 .code-display {
   background: var(--bg-sidebar);
   border: 1px solid var(--outline);
-  border-radius: 18px;
-  padding: 1.2rem;
+  border-radius: 16px;
+  padding: 0.9rem 1rem;
   text-align: center;
 }
 
 .code-eyebrow {
-  font-size: 0.72rem;
-  letter-spacing: 1.6px;
+  font-size: 0.7rem;
+  letter-spacing: 1.4px;
   color: var(--text-dim);
   font-weight: 700;
 }
 
 .target-code {
   font-family: 'JetBrains Mono', 'Courier New', monospace;
-  font-size: clamp(1.35rem, 3.5vw, 2.1rem);
+  font-size: clamp(1.25rem, 2.8vw, 1.85rem);
   font-weight: 800;
   color: var(--primary);
-  margin: 0.35rem 0 1rem;
+  margin: 0.25rem 0 0.65rem;
 }
 
 .color-grid {
   display: grid;
-  gap: 1rem;
+  gap: 0.75rem;
 }
 
 .color-grid.cols-2 {
@@ -942,16 +975,25 @@ onUnmounted(() => {
 }
 
 .color-tile {
-  height: 118px;
-  border-radius: 18px;
+  height: clamp(118px, 21dvh, 162px);
+  border-radius: 16px;
   border: 2px solid var(--outline);
   cursor: pointer;
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding: 0.65rem;
+  padding: 0.55rem;
   transition: transform 0.18s ease, opacity 0.2s ease, box-shadow 0.2s ease;
   box-shadow: var(--shadow-card);
+}
+
+.color-grid.is-nine .color-tile {
+  height: clamp(92px, 16dvh, 122px);
+}
+
+.color-tile:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
 }
 
 .color-tile:hover:not(.eliminated) {
@@ -1041,6 +1083,12 @@ onUnmounted(() => {
   color: var(--text-inverse);
 }
 
+@media (max-width: 860px) {
+  .studio-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 640px) {
   .color-page {
     padding: 0.85rem 0.75rem 2rem;
@@ -1125,14 +1173,15 @@ onUnmounted(() => {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .color-tile {
+  .color-tile,
+  .color-grid.is-nine .color-tile {
     height: 80px;
     border-radius: 14px;
     padding: 0.4rem;
   }
 
   .summary-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

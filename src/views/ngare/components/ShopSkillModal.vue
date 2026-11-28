@@ -570,7 +570,7 @@ function canBuySkill(skill: ActiveSkill): boolean {
 
 @media (max-width: 560px) {
   .cs-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

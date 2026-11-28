@@ -29,5 +29,11 @@ Tất cả màu sắc được khai báo tập trung tại `src/assets/styles/va
 4. **Icons**:
    - Ưu tiên dùng Emoji (nhẹ nhàng, vui vẻ) hoặc SVG Icons đơn giản.
 
+## 🖥️ Quy chuẩn Viewport & Chống Tràn Khung (Desktop & Mobile)
+- **Ngân sách chiều cao Laptop (`<= 680px`):** Mọi màn hình Game/App tương tác (`intro`, `create`, `gameplay`, `end`) phải lọt gọn trong khung nhìn `1280×720` / `1366×720` / `1536×729` (không bị đẩy nút chính ra khỏi màn hình); không bóp nhỏ vùng chơi chính (bàn cờ/canvas phải giữ tỷ lệ cân xứng `~70–85%` chiều cao viewport và đẩy panel phụ sang cột bên cạnh).
+- **Ưu tiên lưới ngang trên Desktop:** Bọc dashboard/đồ thị + chỉ số thành lưới 2 cột rộng (`max-width: 1040–1180px`) thay vì xếp dọc 1 cột hẹp `780px`. Với danh sách 3 nút lựa chọn thì dùng 3 cột đều `repeat(3, minmax(0, 1fr))` trên desktop (dưới `960px` chuyển 1 cột).
+- **Không chồng padding cha–con:** Wrapper ngoài (`.screen-center`, layout) và thẻ con (`.end-container`, `.create-card`) không cộng dồn padding dọc lớn.
+- **Mobile `360px+`, chống tràn Flex & Focus an toàn:** Luôn dùng `minmax(0, 1fr)` cho mọi grid, đặt `min-width: 0` (kèm `overflow-wrap: anywhere` / `text-overflow: ellipsis`) cho flex-child và `overflow-x: clip`/`hidden` ở wrapper ngoài; `:key` gắn ID sự kiện cho nút động và `outline-offset: -2px` cho `:focus-visible`.
+
 ---
 🚀 **Thiết kế phải mang lại cảm giác "Wow" ngay từ giây đầu tiên.**

@@ -54,6 +54,10 @@ Tham khảo file chi tiết: [docs/DESIGN_SYSTEM.md](file:///c:/Users/Admin/Docu
 ### 4. Shared Style Centralization
 - Mọi CSS tokens mới phải được thêm vào `src/assets/styles/variables.css`.
 
+### 5. Viewport Budget & Multi-Screen Audit
+- Mọi mini-app tương tác phải vừa gọn **`<= 680px`** trên laptop (`1280×720` / `1536×729`) và không tràn ngang trên Mobile `360px+` (`minmax(0, 1fr)`).
+- Khi sửa UI hoặc thêm màn hình, kiểm toán đồng thời toàn bộ state screens (`intro`, `create`, `gameplay`, `end`, `modal`) thay vì chỉ sửa màn đang mở.
+
 ## 📦 Adding a New Mini App
 Để thêm 1 app mới (`my-game`):
 1. Tạo folder `src/views/my-game/`.
