@@ -518,3 +518,35 @@ Tài liệu ghi nhận các lỗi đã phát hiện, nguyên nhân gốc rễ v�
   - Chuyển sang bố cục 2 cột ngang trên Desktop cho `oop-flashcards` (`.study-workspace` + 2×2 đáp án Quiz), `oracle-tarot` (`.spread-stage` 2 cột lá bài / lời giải), và `color-game` (`.studio-workspace` thông số trái / lưới ô màu phải).
   - Nén HUD và kẹp chiều cao tương đối theo `dvh` cho `mini-piano` (`clamp(190px, 31dvh, 248px)`) và chuyển `.result-grid` của `neon-typing` sang 4 cột ngang 1 hàng trên Desktop (`repeat(4, minmax(0, 1fr))`).
   - Bổ sung `overflow-x: clip`, `min-width: 0`, `:focus-visible { outline-offset: -2px }` và chuẩn hóa toàn bộ `grid-template-columns` về `minmax(0, ...)` trên tất cả file `.vue` (kiểm chứng `BARE_FR_COUNT=0`, không chạm vào cỡ bàn cờ `co-tuong`).
+
+---
+
+## 44. Áp nhầm luật Cờ Vua (`stalemate` = Hòa) thay vì luật Cờ Tướng (Khốn bí = Thua) trong `Cờ Tướng Master` (`co-tuong`)
+
+- **Ngày ghi nhận:** 2026-11-29
+- **Triệu chứng:** Khi một bên bị ép hết nước đi hợp lệ dù không bị chiếu trực tiếp (Khốn bí — ví dụ Đỏ chỉ còn Tướng bị khóa kín trong cung trước Đen ưu `+20.5`), trò chơi xử **Hòa cờ (`🤝 Hòa cờ do hết nước đi hợp lệ (Stalemate)!`)** và cộng điểm hòa (`draws`) thay vì xử thắng cho bên ép khốn bí.
+- **Nguyên nhân gốc rễ:** Áp dụng nhầm luật Stalemate của Cờ Vua phương Tây (Chess = Hòa) vào Cờ Tướng (Xiangqi):
+  1. `minimax()` trong [co-tuong/engine.ts](file:///c:/Users/Admin/Documents/CV_Truong%20Dinh%20Anh/CV/project-showcase/src/views/co-tuong/engine.ts) trả về `0` khi `status === 'stalemate'` hoặc `orderedMoves.length === 0`.
+  2. `executeMove()`, `statusBanner`, và modal kết thúc trong [co-tuong/index.vue](file:///c:/Users/Admin/Documents/CV_Truong%20Dinh%20Anh/CV/project-showcase/src/views/co-tuong/index.vue) rẽ nhánh chỉ tính `checkmate` là thắng/thua còn `stalemate` tính là hòa (`recordResult('draw')` + icon `🤝`).
+- **Giải pháp & Quy tắc phòng ngừa:**
+  - Theo luật Cờ Tướng chính thống, **Khốn bí (hết nước đi hợp lệ) là THUA ngay lập tức** cho bên tới lượt.
+  - Sửa `minimax()` gán điểm thắng/thua tuyệt đối `±(100000 + depth)` cho cả `checkmate` và `stalemate`.
+  - Cập nhật `executeMove()`, `statusBanner`, và modal kết thúc trong [co-tuong/index.vue](file:///c:/Users/Admin/Documents/CV_Truong%20Dinh%20Anh/CV/project-showcase/src/views/co-tuong/index.vue) xử thắng cho `getOppositeSide(currentPlayer)` với thông báo rõ *"chiến thắng (... khốn bí — hết nước đi)"* và cúp `🏆`, đồng thời khóa unit test hồi quy tại [co-tuong-engine.spec.ts](file:///c:/Users/Admin/Documents/CV_Truong%20Dinh%20Anh/CV/project-showcase/tests/co-tuong-engine.spec.ts).
+
+---
+
+## 45. Thanh đánh giá thế trận `Cờ Tướng Master` bị kẹp `[5%, 95%]`, mù sát cục và tô nền tối gây hiểu nhầm khi cầm Đen
+
+- **Ngày ghi nhận:** 2026-11-29
+- **Triệu chứng:** Khi một bên đã chiếu bí thắng hoặc thí quân sắp sát cục trong 1 nước, thanh đánh giá vẫn đứng ở `94% / 6%` hoặc báo tụt điểm; đồng thời phần của Đen dùng nền tối `#1e293b` chìm vào khung khiến người chơi cầm Đen nhìn tưởng thanh chỉ đầy 6%.
+- **Nguyên nhân gốc rễ:** `calculateRedAdvantagePercent()` trong [co-tuong/engine.ts](file:///c:/Users/Admin/Documents/CV_Truong%20Dinh%20Anh/CV/project-showcase/src/views/co-tuong/engine.ts) chỉ cộng điểm vật chất tĩnh, bỏ qua trạng thái `checkmate`/`stalemate`/tìm kiếm sát cục, và hard-clamp `[5%, 95%]`; còn `.eval-track` ở [co-tuong/index.vue](file:///c:/Users/Admin/Documents/CV_Truong%20Dinh%20Anh/CV/project-showcase/src/views/co-tuong/index.vue) chỉ tô màu 1 thanh `.eval-red-fill` mà không có thanh màu tương phản cho Đen cũng như nhãn `(Bạn)`.
+- **Giải pháp & Quy tắc phòng ngừa:** Bổ sung `evaluateMatchAdvantage()` trả về **100% / 0%** khi chiếu bí, khốn bí, hết giờ hoặc đầu hàng, và chạy tìm kiếm chiến thuật 2 tầng để nhận diện **sắp sát cục (`99% / 1%`)** kể cả khi đang kém quân; tách `.eval-track` thành 2 thanh màu token (`--danger`/`--warning` cho Đỏ và `--property-group-b`/`--primary` cho Đen) kèm nhãn `(Bạn)` ở chế độ Đấu Máy, khóa unit test tại [co-tuong-engine.spec.ts](file:///c:/Users/Admin/Documents/CV_Truong%20Dinh%20Anh/CV/project-showcase/tests/co-tuong-engine.spec.ts).
+
+---
+
+## 45. Thanh đánh giá thế trận Cờ Tướng chỉ đếm quân tĩnh (kẹp `5%–95%`, mù sát cục) và nền phía Đen chìm màu gây hiểu nhầm
+
+- **Ngày ghi nhận:** 2026-11-29
+- **Triệu chứng:** Khi đã chiếu bí thắng ván hoặc đang có đòn sát cục 1 nước (dù thí quân), thanh đánh giá vẫn đứng ở `94%/6%` (hoặc báo thua điểm); đồng thời phần của bên Đen dùng nền tối `#1e293b` chìm vào khung khiến người chơi nhìn tưởng thanh mới đầy 6%.
+- **Nguyên nhân gốc rễ:** `calculateRedAdvantagePercent()` chỉ dùng điểm quân tĩnh `evaluateBoard()` bị clamp cứng `[5, 95]`, không kiểm tra trạng thái kết thúc hay tìm kiếm chiến thuật sát cục, còn `.eval-track` chỉ render 1 thanh `.eval-red-fill`.
+- **Giải pháp & Quy tắc phòng ngừa:** Bổ sung `evaluateMatchAdvantage()` trong [co-tuong/engine.ts](file:///c:/Users/Admin/Documents/CV_Truong%20Dinh%20Anh/CV/project-showcase/src/views/co-tuong/engine.ts) trả `100%/0%` khi kết thúc ván (chiếu bí, khốn bí, hết giờ, đầu hàng) và dùng tìm kiếm chiến thuật 2 tầng để báo `99%/1%` (`sắp sát cục! (#1)`) ngay cả khi kém quân; tách thanh bar thành 2 phần màu tương phản rõ ràng `.eval-red-fill` + `.eval-black-fill` kèm nhãn `(Bạn)` ở chế độ Đấu Máy, và khóa unit test tại [co-tuong-engine.spec.ts](file:///c:/Users/Admin/Documents/CV_Truong%20Dinh%20Anh/CV/project-showcase/tests/co-tuong-engine.spec.ts).

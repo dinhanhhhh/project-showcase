@@ -7,6 +7,7 @@ import { XIANGQI_PUZZLES, cloneBoardState, createInitialBoardState } from '@/vie
 import {
   applyMove,
   calculateRedAdvantagePercent,
+  evaluateMatchAdvantage,
   exportMoveNotationText,
   findBestMove,
   formatNotation,
@@ -540,5 +541,61 @@ describe('Co Tuong Engine', () => {
       expect(best!.piece.id).toBe('r_ch')
       expect(best!.to).toEqual({ file: 2, rank: 5 })
     }
+  })
+
+  it('treats Xiangqi stalemate (khốn bí) as a decisive win in AI search rather than a draw', () => {
+    // Tướng Đen ở (5,0), Tướng Đỏ ở (3,9), Xe Đỏ 1 khóa cột 4 tại (4,5),
+    // Xe Đỏ 2 ở (8,2) chỉ cần lên (8,1) là khóa kín hàng 1 khiến Đen khốn bí 0 nước đi dù không bị chiếu.
+    // Theo luật Cờ Tướng, AI phải ưu tiên đi nước khốn bí (giá trị thắng tuyệt đối) thay vì tránh hòa.
+    const board: BoardState = {
+      pieces: [
+        { id: 'r_gen', side: 'red', type: 'general', position: { file: 3, rank: 9 } },
+        { id: 'b_gen', side: 'black', type: 'general', position: { file: 5, rank: 0 } },
+        { id: 'r_ch_file', side: 'red', type: 'chariot', position: { file: 4, rank: 5 } },
+        { id: 'r_ch_rank', side: 'red', type: 'chariot', position: { file: 8, rank: 2 } },
+      ],
+    }
+
+    const best = findBestMove(board, 'red', 'hard', () => 0.5)
+    expect(best).not.toBeNull()
+    const after = applyMove(board, best!.piece, best!.to)
+    const status = getGameStatus('black', after)
+    expect(status === 'checkmate' || status === 'stalemate').toBe(true)
+  })
+
+  it('reports 100%/0% on checkmate or stalemate and 99%/1% when forced mate-in-1 exists despite down material', () => {
+    // 1. Đỏ kém hẳn 1 Xe + 1 Pháo nhưng tới lượt Đỏ đi có đòn chiếu bí 1 nước (Song Xa Thác phiên bản thí quân)
+    const downMaterialMateIn1: BoardState = {
+      pieces: [
+        { id: 'b_gen', side: 'black', type: 'general', position: { file: 4, rank: 0 } },
+        { id: 'b_ch1', side: 'black', type: 'chariot', position: { file: 0, rank: 5 } },
+        { id: 'b_ch2', side: 'black', type: 'chariot', position: { file: 8, rank: 5 } },
+        { id: 'b_cn1', side: 'black', type: 'cannon', position: { file: 2, rank: 5 } },
+        { id: 'r_gen', side: 'red', type: 'general', position: { file: 3, rank: 9 } },
+        { id: 'r_ch1', side: 'red', type: 'chariot', position: { file: 1, rank: 1 } },
+        { id: 'r_ch2', side: 'red', type: 'chariot', position: { file: 7, rank: 2 } },
+      ],
+    }
+    const preMateEval = evaluateMatchAdvantage(downMaterialMateIn1, 'red', 'ongoing')
+    expect(preMateEval.redPercent).toBe(99)
+    expect(preMateEval.blackPercent).toBe(1)
+    expect(preMateEval.label).toContain('sát cục')
+
+    // 2. Sau khi Đỏ chiếu bí -> 100% / 0%
+    const mateBoard = applyMove(
+      downMaterialMateIn1,
+      getPieceAt(downMaterialMateIn1, { file: 7, rank: 2 })!,
+      { file: 7, rank: 0 },
+    )
+    const mateEval = evaluateMatchAdvantage(mateBoard, 'black', 'checkmate')
+    expect(mateEval.redPercent).toBe(100)
+    expect(mateEval.blackPercent).toBe(0)
+    expect(mateEval.label).toContain('chiếu bí')
+
+    // 3. Khi Đỏ bị Đen ép khốn bí -> Đỏ 0% / Đen 100%
+    const blackStalemateWin = evaluateMatchAdvantage(mateBoard, 'red', 'stalemate')
+    expect(blackStalemateWin.redPercent).toBe(0)
+    expect(blackStalemateWin.blackPercent).toBe(100)
+    expect(blackStalemateWin.label).toContain('Khốn bí')
   })
 })

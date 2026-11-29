@@ -438,6 +438,125 @@ export function calculateRedAdvantagePercent(boardState: BoardState): number {
   return Math.max(5, Math.min(95, percent))
 }
 
+export interface MatchAdvantageResult {
+  redPercent: number
+  blackPercent: number
+  label: string
+  score: number
+}
+
+export function evaluateMatchAdvantage(
+  boardState: BoardState,
+  currentPlayer: Side,
+  status: GameStatus,
+  timedOutSide: Side | null = null,
+  resignedSide: Side | null = null,
+): MatchAdvantageResult {
+  if (timedOutSide) {
+    const redWon = timedOutSide === 'black'
+    return {
+      redPercent: redWon ? 100 : 0,
+      blackPercent: redWon ? 0 : 100,
+      label: redWon ? 'Đỏ thắng (Hết giờ)' : 'Đen thắng (Hết giờ)',
+      score: redWon ? 100000 : -100000,
+    }
+  }
+
+  if (resignedSide) {
+    const redWon = resignedSide === 'black'
+    return {
+      redPercent: redWon ? 100 : 0,
+      blackPercent: redWon ? 0 : 100,
+      label: redWon ? 'Đỏ thắng (Đầu hàng)' : 'Đen thắng (Đầu hàng)',
+      score: redWon ? 100000 : -100000,
+    }
+  }
+
+  if (status === 'checkmate' || status === 'stalemate') {
+    const winner = getOppositeSide(currentPlayer)
+    const redWon = winner === 'red'
+    const reason = status === 'checkmate' ? 'chiếu bí!' : 'thắng (Khốn bí)!'
+    return {
+      redPercent: redWon ? 100 : 0,
+      blackPercent: redWon ? 0 : 100,
+      label: `${redWon ? 'Đỏ' : 'Đen'} ${reason}`,
+      score: redWon ? 100010 : -100010,
+    }
+  }
+
+  if (status === 'draw') {
+    return {
+      redPercent: 50,
+      blackPercent: 50,
+      label: 'Hòa cờ (0.0)',
+      score: 0,
+    }
+  }
+
+  // Kiểm tra nhanh đòn sát cục (chiếu bí / khốn bí ngay trong 1 nước) cho bên tới lượt — không bị horizon effect và tốn < 3ms.
+  const opponent = getOppositeSide(currentPlayer)
+  for (const piece of boardState.pieces) {
+    if (piece.side !== currentPlayer) continue
+    const moves = getLegalMovesForPiece(piece, boardState)
+    for (const to of moves) {
+      const nextBoard = applyMove(boardState, piece, to)
+      const nextStatus = getGameStatus(opponent, nextBoard)
+      if (nextStatus === 'checkmate' || nextStatus === 'stalemate') {
+        const redWinsNext = currentPlayer === 'red'
+        return {
+          redPercent: redWinsNext ? 99 : 1,
+          blackPercent: redWinsNext ? 1 : 99,
+          label: `${redWinsNext ? 'Đỏ' : 'Đen'} sắp sát cục! (#1)`,
+          score: redWinsNext ? 100001 : -100001,
+        }
+      }
+    }
+  }
+
+  // Ở tàn cuộc (<= 12 quân), kiểm tra thêm nếu đối thủ đã gài thế sát cục không thể đỡ trong nước kế tiếp.
+  if (boardState.pieces.length <= 12) {
+    const endgameScore = minimax(
+      boardState,
+      2,
+      -Infinity,
+      Infinity,
+      currentPlayer === 'red',
+      'red',
+    )
+    if (endgameScore >= 90000) {
+      return {
+        redPercent: 99,
+        blackPercent: 1,
+        label: 'Đỏ sắp sát cục!',
+        score: endgameScore,
+      }
+    }
+    if (endgameScore <= -90000) {
+      return {
+        redPercent: 1,
+        blackPercent: 99,
+        label: 'Đen sắp sát cục!',
+        score: endgameScore,
+      }
+    }
+  }
+
+  const staticRedScore = evaluateBoard(boardState, 'red')
+  const percent = Math.round(50 + Math.tanh(staticRedScore / 850) * 48)
+  const redPercent = Math.max(2, Math.min(98, percent))
+  const label =
+    Math.abs(staticRedScore) < 30
+      ? 'Cân bằng (0.0)'
+      : `${staticRedScore > 0 ? 'Đỏ' : 'Đen'} ưu +${(Math.abs(staticRedScore) / 100).toFixed(1)}`
+
+  return {
+    redPercent,
+    blackPercent: 100 - redPercent,
+    label,
+    score: staticRedScore,
+  }
+}
+
 function collectOrderedMoves(boardState: BoardState, side: Side): BotMove[] {
   const moves: Array<{ move: BotMove; priority: number }> = []
 
@@ -466,18 +585,23 @@ function minimax(
   const turnSide = isMaximizing ? aiSide : getOppositeSide(aiSide)
   const status = getGameStatus(turnSide, boardState)
 
+  // Trong Cờ Tướng (Xiangqi), cả Chiếu bí (checkmate) lẫn Khốn bí (stalemate — hết nước đi hợp lệ)
+  // đều xử THUA ngay cho bên tới lượt, KHÔNG hòa như Cờ Vua.
+  // Ưu tiên nhẹ (+10) cho chiếu bí trực tiếp khi cả hai cùng kết liễu ở cùng độ sâu.
   if (status === 'checkmate') {
-    return isMaximizing ? -100000 - depth : 100000 + depth
+    return isMaximizing ? -100010 - depth : 100010 + depth
   }
   if (status === 'stalemate') {
-    return 0
+    return isMaximizing ? -100000 - depth : 100000 + depth
   }
   if (depth === 0) {
     return evaluateBoard(boardState, aiSide)
   }
 
   const orderedMoves = collectOrderedMoves(boardState, turnSide)
-  if (orderedMoves.length === 0) return 0
+  if (orderedMoves.length === 0) {
+    return isMaximizing ? -100000 - depth : 100000 + depth
+  }
 
   let currentAlpha = alpha
   let currentBeta = beta

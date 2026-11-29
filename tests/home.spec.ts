@@ -93,8 +93,9 @@ describe('Home launcher', () => {
 
     const input = wrapper.get('input[type="search"]')
     await input.setValue('color')
-    expect(wrapper.text()).toContain('Color Game')
-    expect(wrapper.text()).not.toContain('Mini Piano')
+    const appGridText = wrapper.get('.app-grid').text()
+    expect(appGridText).toContain('Color Game')
+    expect(appGridText).not.toContain('Mini Piano')
 
     await input.setValue('')
     const favoriteButton = wrapper

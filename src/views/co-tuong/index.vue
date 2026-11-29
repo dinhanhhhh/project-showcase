@@ -9,8 +9,7 @@ import { useCoTuongAudio } from './composables/useCoTuongAudio'
 import { PIECE_CHARS, XIANGQI_PUZZLES, cloneBoardState } from './constants'
 import {
   applyMove,
-  calculateRedAdvantagePercent,
-  evaluateBoard,
+  evaluateMatchAdvantage,
   exportMoveNotationText,
   findBestMove,
   formatNotation,
@@ -138,12 +137,34 @@ const capturedByBlack = computed(() =>
     .map((m) => m.capturedPiece as Piece),
 )
 
-const redEvalScore = computed(() => evaluateBoard(store.boardState, 'red'))
-const redAdvantagePercent = computed(() => calculateRedAdvantagePercent(store.boardState))
-const evalScoreLabel = computed(() => {
-  if (Math.abs(redEvalScore.value) < 30) return 'Cân bằng (0.0)'
-  const pawns = (Math.abs(redEvalScore.value) / 100).toFixed(1)
-  return redEvalScore.value > 0 ? `Đỏ ưu +${pawns}` : `Đen ưu +${pawns}`
+const matchAdvantage = computed(() =>
+  evaluateMatchAdvantage(
+    store.boardState,
+    store.currentPlayer,
+    store.gameStatus,
+    timedOutSide.value,
+    resignedSide.value,
+  ),
+)
+const redAdvantagePercent = computed(() => matchAdvantage.value.redPercent)
+const blackAdvantagePercent = computed(() => matchAdvantage.value.blackPercent)
+const evalScoreLabel = computed(() => matchAdvantage.value.label)
+const topEvalSide = computed<Side>(() => (isBoardFlipped.value ? 'red' : 'black'))
+const bottomEvalSide = computed<Side>(() => (isBoardFlipped.value ? 'black' : 'red'))
+const topEvalPercent = computed(() =>
+  topEvalSide.value === 'red' ? redAdvantagePercent.value : blackAdvantagePercent.value,
+)
+const bottomEvalPercent = computed(() => 100 - topEvalPercent.value)
+const evalLeadingSide = computed<Side | null>(() => {
+  if (Math.abs(matchAdvantage.value.score) < 30) return null
+  return matchAdvantage.value.score > 0 ? 'red' : 'black'
+})
+const shortEvalDelta = computed(() => {
+  const abs = Math.abs(matchAdvantage.value.score)
+  if (abs >= 100000) return 'WIN'
+  if (abs >= 90000) return '#1'
+  if (abs < 30) return '0.0'
+  return `+${(abs / 100).toFixed(1)}`
 })
 
 const hasClock = computed(() => store.gameMode !== 'puzzle' && store.timeControl > 0)
@@ -171,7 +192,15 @@ const statusBanner = computed(() => {
       : '🏆 Bên Đen chiếu bí giành chiến thắng!'
   }
   if (store.gameStatus === 'stalemate') {
-    return '🤝 Hòa cờ do hết nước đi hợp lệ (Stalemate)!'
+    const winner = getOppositeSide(store.currentPlayer)
+    if (store.gameMode === 'puzzle') {
+      return winner === 'red'
+        ? `🎉 Phá giải thành công ${activePuzzle.value.title} (Khốn bí)!`
+        : '💥 Phá thế thất bại! Hãy thử đi lại hoặc chơi lại thế này.'
+    }
+    return winner === 'red'
+      ? '🏆 Bên Đỏ chiến thắng (Bên Đen khốn bí — hết nước đi)!'
+      : '🏆 Bên Đen chiến thắng (Bên Đỏ khốn bí — hết nước đi)!'
   }
   if (store.gameStatus === 'draw') {
     return '🤝 Hòa cờ do lặp nước liên tiếp!'
@@ -309,14 +338,15 @@ function executeMove(piece: Piece, to: Position) {
   if (nextStatus === 'checkmate' || nextStatus === 'stalemate' || nextStatus === 'draw') {
     stopClock()
     isVictoryModalOpen.value = true
+    const isDecisive = nextStatus === 'checkmate' || nextStatus === 'stalemate'
     if (store.gameMode === 'vs_bot') {
-      if (nextStatus === 'checkmate') {
+      if (isDecisive) {
         const winner = getOppositeSide(nextPlayer)
         store.recordResult(winner === store.humanSide ? 'win' : 'loss')
       } else {
         store.recordResult('draw')
       }
-    } else if (store.gameMode === 'puzzle' && nextStatus === 'checkmate') {
+    } else if (store.gameMode === 'puzzle' && isDecisive) {
       const winner = getOppositeSide(nextPlayer)
       if (winner === 'red') {
         store.markPuzzleSolved(activePuzzle.value.id)
@@ -612,21 +642,6 @@ onUnmounted(() => {
 
       <div class="chess-grid">
         <section class="board-column">
-          <!-- Thanh Đánh Giá Thế Trận (Evaluation Bar) -->
-          <div class="eval-widget">
-            <div class="eval-meta">
-              <span>🔴 Đỏ {{ redAdvantagePercent }}%</span>
-              <strong class="eval-score">{{ evalScoreLabel }}</strong>
-              <span>{{ 100 - redAdvantagePercent }}% Đen ⚫</span>
-            </div>
-            <div class="eval-track">
-              <div
-                class="eval-red-fill"
-                :style="{ width: `${redAdvantagePercent}%` }"
-              />
-            </div>
-          </div>
-
           <div class="captured-strip">
             <span class="cap-label">Quân Đen ăn:</span>
             <div class="cap-pieces">
@@ -644,16 +659,82 @@ onUnmounted(() => {
             </div>
           </div>
 
-          <XiangqiBoard
-            :board-state="store.boardState"
-            :current-player="store.currentPlayer"
-            :selected-piece="selectedPiece"
-            :legal-moves="legalMoves"
-            :last-move="lastMove"
-            :hint-move="hintMove"
-            :flipped="isBoardFlipped"
-            @square-click="handleSquareClick"
-          />
+          <div class="board-stage-row">
+            <!-- Thanh Đánh Giá Thế Trận Dọc bên trái bàn cờ (đồng bộ chiều trên/dưới theo bàn cờ) -->
+            <div
+              class="eval-vertical"
+              :title="evalScoreLabel"
+              :aria-label="`Đánh giá thế trận: ${evalScoreLabel}. Đỏ ${redAdvantagePercent}%, Đen ${blackAdvantagePercent}%`"
+            >
+              <div
+                class="eval-cap"
+                :class="{
+                  'is-red': topEvalSide === 'red',
+                  'is-black': topEvalSide === 'black',
+                  'is-human-side': store.gameMode === 'vs_bot' && store.humanSide === topEvalSide,
+                }"
+              >
+                <span class="eval-dot">{{ topEvalSide === 'red' ? '🔴' : '⚫' }}</span>
+                <strong class="eval-pct">{{ topEvalPercent }}%</strong>
+                <span
+                  v-if="store.gameMode === 'vs_bot' && store.humanSide === topEvalSide"
+                  class="eval-you"
+                >Bạn</span>
+              </div>
+
+              <div class="eval-v-track">
+                <div
+                  class="eval-v-fill"
+                  :class="topEvalSide === 'red' ? 'is-red' : 'is-black'"
+                  :style="{ height: `${topEvalPercent}%` }"
+                />
+                <div
+                  class="eval-v-fill"
+                  :class="bottomEvalSide === 'red' ? 'is-red' : 'is-black'"
+                  :style="{ height: `${bottomEvalPercent}%` }"
+                />
+              </div>
+
+              <span
+                class="eval-delta-badge"
+                :class="{
+                  'lead-red': evalLeadingSide === 'red',
+                  'lead-black': evalLeadingSide === 'black',
+                }"
+              >
+                {{ shortEvalDelta }}
+              </span>
+
+              <div
+                class="eval-cap"
+                :class="{
+                  'is-red': bottomEvalSide === 'red',
+                  'is-black': bottomEvalSide === 'black',
+                  'is-human-side': store.gameMode === 'vs_bot' && store.humanSide === bottomEvalSide,
+                }"
+              >
+                <strong class="eval-pct">{{ bottomEvalPercent }}%</strong>
+                <span class="eval-dot">{{ bottomEvalSide === 'red' ? '🔴' : '⚫' }}</span>
+                <span
+                  v-if="store.gameMode === 'vs_bot' && store.humanSide === bottomEvalSide"
+                  class="eval-you"
+                >Bạn</span>
+              </div>
+            </div>
+
+            <div class="board-main-wrap">
+              <XiangqiBoard
+                :board-state="store.boardState"
+                :current-player="store.currentPlayer"
+                :selected-piece="selectedPiece"
+                :legal-moves="legalMoves"
+                :last-move="lastMove"
+                :hint-move="hintMove"
+                :flipped="isBoardFlipped"
+                @square-click="handleSquareClick"
+              />
+            </div>
+          </div>
 
           <div
             v-if="hintMove"
@@ -909,7 +990,14 @@ onUnmounted(() => {
         aria-modal="true"
       >
         <div class="victory-trophy">
-          {{ store.gameStatus === 'checkmate' || timedOutSide || resignedSide ? '🏆' : '🤝' }}
+          {{
+            store.gameStatus === 'checkmate' ||
+              store.gameStatus === 'stalemate' ||
+              timedOutSide ||
+              resignedSide
+              ? '🏆'
+              : '🤝'
+          }}
         </div>
         <h2>{{ statusBanner }}</h2>
         <p class="victory-meta">
@@ -1117,44 +1205,154 @@ onUnmounted(() => {
   gap: 0.32rem;
 }
 
-.eval-widget {
-  max-width: var(--board-w);
+.board-stage-row {
+  max-width: calc(var(--board-w) + 56px);
   width: 100%;
   margin: 0 auto;
-  display: flex;
-  flex-direction: column;
-  gap: 0.18rem;
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr);
+  gap: 0.55rem;
+  align-items: stretch;
 }
 
-.eval-meta {
+.board-main-wrap {
+  min-width: 0;
   display: flex;
-  justify-content: space-between;
+  justify-content: center;
+}
+
+.eval-vertical {
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  font-size: 0.74rem;
+  justify-content: space-between;
+  gap: 0.35rem;
+  padding: 0.45rem 0.2rem;
+  border-radius: 13px;
+  background: var(--bg-card);
+  border: 1px solid var(--outline);
+  min-height: 0;
+}
+
+.eval-cap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.08rem;
+  line-height: 1.05;
   color: var(--text-dim);
 }
 
-.eval-score {
-  color: var(--primary);
-  font-family: 'Manrope', sans-serif;
+.eval-cap.is-human-side .eval-pct {
+  color: var(--text);
 }
 
-.eval-track {
-  height: 6px;
+.eval-dot {
+  font-size: 0.68rem;
+}
+
+.eval-pct {
+  font-family: 'Manrope', sans-serif;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.eval-you {
+  font-size: 0.58rem;
+  font-weight: 800;
+  color: var(--primary);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.eval-v-track {
+  position: relative;
+  flex: 1;
+  width: 14px;
+  min-height: 120px;
   border-radius: 99px;
-  background: #1e293b;
+  background: var(--bg-sidebar);
   border: 1px solid var(--outline);
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 
-.eval-red-fill {
-  height: 100%;
-  background: linear-gradient(90deg, #dc2626, #f97316);
-  transition: width 0.35s ease;
+.eval-v-track::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1.5px;
+  background: rgba(255, 255, 255, 0.45);
+  pointer-events: none;
+}
+
+.eval-v-fill {
+  width: 100%;
+  transition: height 0.35s ease;
+}
+
+.eval-v-fill.is-red {
+  background: linear-gradient(180deg, var(--danger), var(--warning));
+}
+
+.eval-v-fill.is-black {
+  background: linear-gradient(180deg, var(--property-group-b), var(--primary));
+}
+
+.eval-delta-badge {
+  font-family: 'JetBrains Mono', 'Manrope', monospace;
+  font-size: 0.66rem;
+  font-weight: 800;
+  padding: 0.14rem 0.25rem;
+  border-radius: 6px;
+  background: var(--bg-sidebar);
+  border: 1px solid var(--outline);
+  color: var(--text-dim);
+  line-height: 1.1;
+  text-align: center;
+  max-width: 100%;
+}
+
+.eval-delta-badge.lead-red {
+  color: var(--warning);
+  border-color: var(--danger-border);
+}
+
+.eval-delta-badge.lead-black {
+  color: var(--primary);
+  border-color: var(--outline-strong);
+}
+
+@media (max-width: 640px) {
+  .board-stage-row {
+    grid-template-columns: 36px minmax(0, 1fr);
+    gap: 0.35rem;
+  }
+
+  .eval-vertical {
+    padding: 0.3rem 0.1rem;
+    gap: 0.25rem;
+  }
+
+  .eval-v-track {
+    width: 11px;
+  }
+
+  .eval-pct {
+    font-size: 0.64rem;
+  }
+
+  .eval-delta-badge {
+    font-size: 0.58rem;
+    padding: 0.1rem 0.14rem;
+  }
 }
 
 .captured-strip {
-  max-width: var(--board-w);
+  max-width: calc(var(--board-w) + 56px);
   width: 100%;
   margin: 0 auto;
   display: flex;
@@ -1380,7 +1578,7 @@ onUnmounted(() => {
 }
 
 .hint-banner {
-  max-width: var(--board-w);
+  max-width: calc(var(--board-w) + 56px);
   width: 100%;
   margin: 0 auto;
   padding: 0.42rem 0.8rem;
