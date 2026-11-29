@@ -1,6 +1,7 @@
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { isRetroThemeUnlocked } from '@/utils/easter-eggs'
 
-export type VibeThemeId = 'cosmos' | 'emerald' | 'sunset' | 'arctic'
+export type VibeThemeId = 'cosmos' | 'emerald' | 'sunset' | 'arctic' | 'retro'
 export type LauncherViewMode = 'grid' | 'list'
 export type LauncherSortMode = 'featured' | 'alpha' | 'recent'
 
@@ -38,7 +39,14 @@ export const VIBE_THEMES: readonly VibeThemeOption[] = [
   },
 ] as const
 
-const VALID_THEMES = new Set<string>(VIBE_THEMES.map((t) => t.id))
+export const RETRO_THEME_OPTION: VibeThemeOption = {
+  id: 'retro',
+  name: 'Retro CRT 🕹️',
+  tagline: 'Màn hình Phosphor bí mật (Konami Code)',
+  swatches: ['#030a04', '#39ff14', '#ffb000'],
+}
+
+const VALID_THEMES = new Set<string>([...VIBE_THEMES.map((t) => t.id), 'retro'])
 
 const KEYS = {
   userName: 'vibe:user-name',
@@ -48,6 +56,7 @@ const KEYS = {
   theme: 'vibe:theme',
   viewMode: 'vibe:view-mode',
   sortMode: 'vibe:sort-mode',
+  devMode: 'vibe:dev-mode',
 } as const
 
 function safeGetItem(key: string): string | null {
@@ -102,6 +111,28 @@ export function applyThemeToDocument(theme: VibeThemeId) {
   }
 }
 
+const sharedDevMode = ref(safeReadBoolean(KEYS.devMode, false))
+
+export function useDevMode() {
+  function setDevMode(next: boolean) {
+    sharedDevMode.value = next
+    safeSetItem(KEYS.devMode, JSON.stringify(next))
+    if (typeof window !== 'undefined' && typeof CustomEvent === 'function') {
+      window.dispatchEvent(new CustomEvent('vibe:dev-mode-changed', { detail: next }))
+    }
+  }
+
+  function syncDevModeFromStorage() {
+    sharedDevMode.value = safeReadBoolean(KEYS.devMode, false)
+  }
+
+  return {
+    devMode: sharedDevMode,
+    setDevMode,
+    syncDevModeFromStorage,
+  }
+}
+
 export function useHomeSettings() {
   const userName = ref(safeGetItem(KEYS.userName) || 'Quản trị viên')
   const userRole = ref(safeGetItem(KEYS.userRole) || 'Nhà phát triển')
@@ -111,6 +142,13 @@ export function useHomeSettings() {
   const viewMode = ref<LauncherViewMode>(readStoredViewMode())
   const sortMode = ref<LauncherSortMode>(readStoredSortMode())
   const isSettingsOpen = ref(false)
+  const retroUnlocked = ref(isRetroThemeUnlocked())
+  const { devMode, setDevMode, syncDevModeFromStorage } = useDevMode()
+  syncDevModeFromStorage()
+
+  const availableThemes = computed(() =>
+    retroUnlocked.value ? [...VIBE_THEMES, RETRO_THEME_OPTION] : [...VIBE_THEMES],
+  )
 
   applyThemeToDocument(theme.value)
 
@@ -119,6 +157,9 @@ export function useHomeSettings() {
   watch(enableParticles, (val) => safeSetItem(KEYS.enableParticles, val.toString()))
   watch(isSidebarCollapsed, (val) => safeSetItem(KEYS.sidebarCollapsed, JSON.stringify(val)))
   watch(theme, (val) => {
+    if (val === 'retro') {
+      retroUnlocked.value = true
+    }
     safeSetItem(KEYS.theme, val)
     applyThemeToDocument(val)
   })
@@ -129,15 +170,25 @@ export function useHomeSettings() {
     isSidebarCollapsed.value = !isSidebarCollapsed.value
   }
 
+  function unlockAndActivateRetro() {
+    retroUnlocked.value = true
+    theme.value = 'retro'
+  }
+
   return {
     userName,
     userRole,
     enableParticles,
     isSidebarCollapsed,
     theme,
+    availableThemes,
+    retroUnlocked,
+    devMode,
+    setDevMode,
     viewMode,
     sortMode,
     isSettingsOpen,
     toggleSidebar,
+    unlockAndActivateRetro,
   }
 }

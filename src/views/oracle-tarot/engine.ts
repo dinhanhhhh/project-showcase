@@ -1,5 +1,5 @@
 import { createDailyRng, getDailyDateKey, pickSeededItems } from '@/utils/daily-seed'
-import { ORACLE_CARDS } from './data'
+import { ORACLE_CARDS, THE_DEVELOPER_CARD } from './data'
 import type { OracleCard } from './data'
 
 export const THREE_CARD_LABELS = ['Quá Khứ', 'Hiện Tại', 'Tương Lai'] as const
@@ -46,6 +46,15 @@ export function drawOracleReading(
   includeReversed: boolean,
   rng: () => number = Math.random,
 ): DrawnOracleCard[] {
+  // Easter egg cực hiếm (3% khi rút 3 lá): 3 lá trùng khớp lá ẩn The Developer
+  if (mode === 3 && rng() < 0.03) {
+    return THREE_CARD_LABELS.map((slotLabel) => ({
+      slotLabel,
+      card: THE_DEVELOPER_CARD,
+      reversed: false,
+    }))
+  }
+
   const cards = drawSpread(mode, rng)
   return cards.map((card, idx) => ({
     slotLabel: mode === 1 ? 'Thông Điệp Hôm Nay' : (THREE_CARD_LABELS[idx] ?? `Lá ${idx + 1}`),

@@ -431,6 +431,30 @@
     </div>
   </div>
 
+  <!-- 7. Xác nhận Chơi lại nông trại -->
+  <div
+    id="confirm-reset-modal"
+    class="modal-backdrop confirm-reset-backdrop hidden"
+    role="alertdialog"
+    aria-modal="true"
+    aria-labelledby="confirm-reset-title"
+  >
+    <div class="modal-card confirm-reset-card">
+      <div class="confirm-reset-badge">⚠️</div>
+      <h3 id="confirm-reset-title" class="confirm-reset-title">Chơi lại nông trại từ đầu?</h3>
+      <p class="confirm-reset-desc">Toàn bộ tiến trình trang trại hiện tại sẽ bị đặt lại về mặc định:</p>
+      <ul class="confirm-reset-list">
+        <li>Tiền vàng, Cấp độ &amp; Kinh nghiệm nông dân</li>
+        <li>Các ô đất đã mở rộng &amp; cây đang trồng</li>
+        <li>Nông sản trong Kho &amp; Đơn hàng hiện tại</li>
+      </ul>
+      <div class="confirm-reset-actions">
+        <button id="btn-cancel-reset-farm" type="button" class="btn-reset-cancel">Hủy bỏ</button>
+        <button id="btn-confirm-reset-farm" type="button" class="btn-reset-confirm">Xác nhận chơi lại</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast thông báo -->
   <div id="toast-container" class="toast-container"></div>
 

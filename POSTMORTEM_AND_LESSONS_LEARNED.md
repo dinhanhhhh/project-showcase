@@ -550,3 +550,84 @@ Tài liệu ghi nhận các lỗi đã phát hiện, nguyên nhân gốc rễ v�
 - **Triệu chứng:** Khi đã chiếu bí thắng ván hoặc đang có đòn sát cục 1 nước (dù thí quân), thanh đánh giá vẫn đứng ở `94%/6%` (hoặc báo thua điểm); đồng thời phần của bên Đen dùng nền tối `#1e293b` chìm vào khung khiến người chơi nhìn tưởng thanh mới đầy 6%.
 - **Nguyên nhân gốc rễ:** `calculateRedAdvantagePercent()` chỉ dùng điểm quân tĩnh `evaluateBoard()` bị clamp cứng `[5, 95]`, không kiểm tra trạng thái kết thúc hay tìm kiếm chiến thuật sát cục, còn `.eval-track` chỉ render 1 thanh `.eval-red-fill`.
 - **Giải pháp & Quy tắc phòng ngừa:** Bổ sung `evaluateMatchAdvantage()` trong [co-tuong/engine.ts](file:///c:/Users/Admin/Documents/CV_Truong%20Dinh%20Anh/CV/project-showcase/src/views/co-tuong/engine.ts) trả `100%/0%` khi kết thúc ván (chiếu bí, khốn bí, hết giờ, đầu hàng) và dùng tìm kiếm chiến thuật 2 tầng để báo `99%/1%` (`sắp sát cục! (#1)`) ngay cả khi kém quân; tách thanh bar thành 2 phần màu tương phản rõ ràng `.eval-red-fill` + `.eval-black-fill` kèm nhãn `(Bạn)` ở chế độ Đấu Máy, và khóa unit test tại [co-tuong-engine.spec.ts](file:///c:/Users/Admin/Documents/CV_Truong%20Dinh%20Anh/CV/project-showcase/tests/co-tuong-engine.spec.ts).
+
+---
+
+## 46. Tràn ngang Mobile (`co-tuong`) & tràn dọc nhẹ `> 720px` (`oop-flashcards`, `hom-nay-an-gi`) phát hiện qua Playwright E2E + rủi ro vòng lặp vô tận trong `buildColorRound`
+
+- **Ngày ghi nhận:** 2026-11-29
+- **Triệu chứng:**
+  1. Kiểm thử trình duyệt thật Playwright E2E phát hiện `co-tuong` tràn ngang `408px > 390px` trên Mobile `390×844`; `oop-flashcards` cao `723px > 720px` và `hom-nay-an-gi` cao `739px > 720px` trên Laptop `1366×720`.
+  2. Hàm `buildColorRound()` ở [color-game/engine.ts](file:///c:/Users/Admin/Documents/CV_Truong%20Dinh%20Anh/CV/project-showcase/src/views/color-game/engine.ts) lặp vô tận `while (list.length < gridSize)` nếu truyền hàm `rng` hằng số trong unit test.
+- **Nguyên nhân gốc rễ:**
+  1. Trên Mobile `<= 640px`, `.chess-grid` dùng `1fr` thay vì `minmax(0, 1fr)` và `.setting-group` giữ `flex-direction: row` với `.setting-label { min-width: 88px; white-space: nowrap }` + `.segmented button { white-space: nowrap }`, đẩy chiều rộng card vượt `390px`.
+  2. Phần padding ngoài và chiều cao `.stage`/`.dish-media` của `oop-flashcards` và `hom-nay-an-gi` cộng dồn vượt nhẹ `720px` vài pixel.
+  3. Vòng `while` sinh màu phân biệt không có biến chặn số lần lặp tối đa.
+- **Giải pháp & Quy tắc phòng ngừa:**
+  - Trên `co-tuong`: thêm `overflow-x: clip` ở `.chess-page`, `min-width: 0` ở `.chess-shell`/`.board-column`/`.control-column`/`.segmented`, `minmax(0, 1fr)` cho `@media (max-width: 880px)` và xếp dọc `.setting-group` khi `<= 640px`.
+  - Siết nhẹ padding/gap và `dvh` clamp cho `oop-flashcards` & `hom-nay-an-gi` để vừa khít `<= 720px` trên `1366×720`.
+  - Thêm `guard < 200` + màu fallback xác định trong `buildColorRound()` để đảm bảo không bao giờ treo vòng lặp dù RNG bị mock hằng số.
+  - Khóa bằng Playwright E2E ([e2e/layout-and-smoke.spec.ts](file:///c:/Users/Admin/Documents/CV_Truong%20Dinh%20Anh/CV/project-showcase/e2e/layout-and-smoke.spec.ts)) kiểm tra tự động tất cả 12 routes trên Desktop `1366×720` và Mobile `390×844`.
+
+---
+
+## 47. Command Palette không tự cuộn khi ấn `ArrowDown` / `ArrowUp` & xung đột `mouseenter` với chuột đứng yên
+
+- **Ngày ghi nhận:** 2026-11-29
+- **Triệu chứng:** Khi mở Command Palette (`Ctrl+K`) và ấn mũi tên xuống `↓` quá 5 dòng đầu, danh sách `.palette-list` không cuộn theo mục đang chọn (thậm chí nhìn như mất highlight hoàn toàn); đồng thời lắng nghe `keydown` ở pha bubble dễ bị phím tắt của mini-app hoặc hover chuột chen ngang khi danh sách cuộn dưới con trỏ đứng yên.
+- **Nguyên nhân gốc rễ:** [CommandPalette.vue](file:///c:/Users/Admin/Documents/CV_Truong%20Dinh%20Anh/CV/project-showcase/src/components/CommandPalette.vue) thiếu logic `scrollIntoView({ block: 'nearest' })` theo `activeIndex`, gắn `keydown` ở bubble phase thay vì capture phase, và dùng `@mouseenter` thô nên khi cuộn có thể bắn nhầm theo vị trí con trỏ cũ.
+- **Giải pháp & Quy tắc phòng ngừa:**
+  - Theo dõi `activeIndex` để gọi `scrollIntoView({ block: 'nearest' })` trên `[data-palette-idx]`, gắn `keydown` với `capture: true` kèm `stopPropagation()` khi palette mở, và đổi hover sang kiểm tra tọa độ chuột thực (`mousemove`).
+  - Tăng tương phản viền/shadow cho `.palette-item.active` (đặc biệt trên theme Retro CRT) và thêm E2E test kiểm chứng `ArrowDown` / `ArrowUp` + `scrollTop > 0` tại [layout-and-smoke.spec.ts](file:///c:/Users/Admin/Documents/CV_Truong%20Dinh%20Anh/CV/project-showcase/e2e/layout-and-smoke.spec.ts).
+
+---
+
+## 48. Tooltip `Khám phá danh mục` chìm lớp/không focus khi chọn & xác nhận `Xóa dữ liệu` chỉ đổi chữ ngay góc dưới
+
+- **Ngày ghi nhận:** 2026-11-29
+- **Triệu chứng:**
+  1. Ở Sidebar thu gọn ([AppSidebar.vue](file:///c:/Users/Admin/Documents/CV_Truong%20Dinh%20Anh/CV/project-showcase/src/components/AppSidebar.vue)), tooltip `Khám phá danh mục` có thể lẫn/khuất sau card bên phải; khi bấm nút chỉ cuộn xuống thanh công cụ chứ không focus hay đánh dấu cụm bộ lọc danh mục, và sidebar không tô sáng trạng thái đang xem danh mục.
+  2. Ở [SettingsModal.vue](file:///c:/Users/Admin/Documents/CV_Truong%20Dinh%20Anh/CV/project-showcase/src/components/SettingsModal.vue), bấm `Xóa dữ liệu` chỉ đổi màu/chữ ngay tại nút nhỏ góc dưới bên phải (`Bấm lại để xác nhận`), rất dễ bỏ sót hoặc bấm nhầm.
+- **Nguyên nhân gốc rễ:**
+  1. `.sidebar` dùng `z-index: 10`, `[data-tooltip]::before` dùng nền `--bg-elevated`; `setView('categories')` trong [home/index.vue](file:///c:/Users/Admin/Documents/CV_Truong%20Dinh%20Anh/CV/project-showcase/src/views/home/index.vue) thiếu `.focus({ preventScroll: true })`, thiếu hiệu ứng spotlight và thiếu `activeSection`.
+  2. Chưa tách modal `role="alertdialog"` căn giữa màn hình cho hành động phá hủy.
+- **Giải pháp & Quy tắc phòng ngừa:**
+  - Nâng `.sidebar { z-index: 40 }` + `[data-tooltip]::before { background: var(--bg-modal); z-index: 250 }`; khi bấm `Khám phá danh mục` sẽ bật `isCategorySpotlight` làm sáng cụm `.controls-toolbar`, cuộn vào giữa và focus ngay vào nút danh mục (`.cat-pill.active`), đồng thời truyền `activeSection` để sidebar tô sáng mục tương ứng.
+  - Bổ sung hộp thoại xác nhận `role="alertdialog"` căn giữa màn hình (`Xác nhận đặt lại dữ liệu cá nhân?`) liệt kê rõ dữ liệu sẽ mất kèm `Hủy bỏ` (mặc định focus an toàn) / `Xác nhận xóa dữ liệu` / `Escape` ưu tiên đóng hộp thoại xác nhận trước. Khóa bằng Vitest ([home.spec.ts](file:///c:/Users/Admin/Documents/CV_Truong%20Dinh%20Anh/CV/project-showcase/tests/home.spec.ts)) và Playwright E2E ([layout-and-smoke.spec.ts](file:///c:/Users/Admin/Documents/CV_Truong%20Dinh%20Anh/CV/project-showcase/e2e/layout-and-smoke.spec.ts)).
+
+---
+
+## 49. Cảnh báo/xác nhận trong `Anime Farm`, `Ngã Rẽ Cuộc Đời`, `OOP Flashcards`, `Cờ Tướng` bị chìm sau modal hoặc chỉ đổi chữ tại nút nhỏ
+
+- **Ngày ghi nhận:** 2026-11-29
+- **Triệu chứng:**
+  1. Trong `Anime Farm` ([ui.css](file:///c:/Users/Admin/Documents/CV_Truong%20Dinh%20Anh/CV/project-showcase/public/apps/anime-farm/css/ui.css), [modals.css](file:///c:/Users/Admin/Documents/CV_Truong%20Dinh%20Anh/CV/project-showcase/public/apps/anime-farm/css/modals.css), [bundle.js](file:///c:/Users/Admin/Documents/CV_Truong%20Dinh%20Anh/CV/project-showcase/public/apps/anime-farm/js/bundle.js)): mọi toast cảnh báo (`Không đủ vàng`, `Hết tiền`, `Kho đầy`) khi đang mở modal bị chìm dưới lớp nền mờ (`z-index: 99 < 100`), còn nút `🔄 Chơi lại` chỉ đổi chữ ngay tại nút nhỏ góc dưới.
+  2. Trong [ngare/index.vue](file:///c:/Users/Admin/Documents/CV_Truong%20Dinh%20Anh/CV/project-showcase/src/views/ngare/index.vue) (`🗑️ Xóa Save`, `🔄 Chơi Lại Từ Đầu`) và [oop-flashcards/index.vue](file:///c:/Users/Admin/Documents/CV_Truong%20Dinh%20Anh/CV/project-showcase/src/views/oop-flashcards/index.vue) (`↺ Reset`), xác nhận xóa/reset cũng chỉ đổi text tại nút góc nhỏ; còn nút `🏳️ Xin thua / Đầu hàng` trong [co-tuong/index.vue](file:///c:/Users/Admin/Documents/CV_Truong%20Dinh%20Anh/CV/project-showcase/src/views/co-tuong/index.vue) xử thua ngay lập tức không có hộp thoại xác nhận.
+- **Nguyên nhân gốc rễ:** Thiếu component hộp thoại xác nhận dùng chung ([ConfirmDialog.vue](file:///c:/Users/Admin/Documents/CV_Truong%20Dinh%20Anh/CV/project-showcase/src/components/ConfirmDialog.vue)) và `.toast-container` trong `Anime Farm` đặt `z-index` thấp hơn `.modal-backdrop`.
+- **Giải pháp & Quy tắc phòng ngừa:**
+  - Tạo [ConfirmDialog.vue](file:///c:/Users/Admin/Documents/CV_Truong%20Dinh%20Anh/CV/project-showcase/src/components/ConfirmDialog.vue) chuẩn `role="alertdialog"` căn giữa màn hình dùng chung cho `SettingsModal`, `ngare`, `oop-flashcards` và `co-tuong` (đầu hàng).
+  - Nâng `.toast-container { z-index: 260 }` ở `Anime Farm` để cảnh báo luôn nổi trên modal (`100`) và bổ sung modal `#confirm-reset-modal` căn giữa khi bấm `🔄 Chơi lại`, kiểm chứng bằng Playwright E2E ([layout-and-smoke.spec.ts](file:///c:/Users/Admin/Documents/CV_Truong%20Dinh%20Anh/CV/project-showcase/e2e/layout-and-smoke.spec.ts)).
+
+---
+
+## 50. Cờ Tướng đơ UI khi bấm `← Về Launcher` lúc AI `Khó` đang tính và lỗi `Đi lại` sau khi thắng để cộng dồn `THẮNG`
+
+- **Ngày ghi nhận:** 2026-11-29
+- **Triệu chứng:**
+  1. Khi đang chơi Cờ Tướng (đặc biệt mức `Khó` giữa bàn nhiều quân) mà bấm `← Về Launcher`, giao diện bị đơ rất lâu trước khi chuyển trang.
+  2. Sau khi ván đấu đã hiện thông báo thắng cuộc (`checkmate`/`stalemate`, đã cộng `+1` vào `THẮNG`), người chơi vẫn bấm được `↩ Đi lại` (hoặc phím `U`), đi lại nước chiếu bí và được cộng thêm điểm thắng liên tục.
+- **Nguyên nhân gốc rễ:**
+  1. `findBestMoveWithTelemetry()` mức `Khó` (độ sâu 3) chạy đồng bộ ngay trên main thread trong [co-tuong/index.vue](file:///c:/Users/Admin/Documents/CV_Truong%20Dinh%20Anh/CV/project-showcase/src/views/co-tuong/index.vue), làm đóng băng toàn bộ luồng UI và chặn điều hướng router cho tới khi xong vòng lặp Alpha-Beta.
+  2. Nút `↩ Đi lại` chỉ kiểm tra `moveHistory.length === 0 || isBotThinking` mà không khóa khi `isGameOver`, đồng thời `useCoTuongStore` chưa có cờ `matchResultRecorded` chống ghi nhận kết quả 2 lần trên cùng một ván.
+- **Giải pháp & Quy tắc phòng ngừa:**
+  - Tách AI search sang Web Worker riêng tại [bot.worker.ts](file:///c:/Users/Admin/Documents/CV_Truong%20Dinh%20Anh/CV/project-showcase/src/views/co-tuong/bot.worker.ts) (truyền bản sao thuần `cloneBoardState` tránh `DataCloneError` trên Vue Proxy, hủy `worker.terminate()` ngay lập tức khi bấm `← Về Launcher` / `Ván mới` / unmount).
+  - Thêm `canUndo` khóa `↩ Đi lại` & phím `U` sau khi ván `vs_bot` / `local` đã kết thúc, chặn `executeMove` khi `isGameOver`, và thêm cờ `matchResultRecorded` trong [coTuong.ts](file:///c:/Users/Admin/Documents/CV_Truong%20Dinh%20Anh/CV/project-showcase/src/stores/coTuong.ts) để mỗi ván chỉ cộng thống kê thắng/hòa/thua tối đa 1 lần. Khóa hồi quy tại [resilience-and-a11y.spec.ts](file:///c:/Users/Admin/Documents/CV_Truong%20Dinh%20Anh/CV/project-showcase/tests/resilience-and-a11y.spec.ts) và [layout-and-smoke.spec.ts](file:///c:/Users/Admin/Documents/CV_Truong%20Dinh%20Anh/CV/project-showcase/e2e/layout-and-smoke.spec.ts).
+
+---
+
+## 51. `Color Game` không làm mờ các ô sai còn lại sau khi đã chọn đúng đáp án
+
+- **Ngày ghi nhận:** 2026-11-29
+- **Triệu chứng:** Khi người chơi chọn đúng ô màu mục tiêu trong [color-game/index.vue](file:///c:/Users/Admin/Documents/CV_Truong%20Dinh%20Anh/CV/project-showcase/src/views/color-game/index.vue), chỉ những ô từng bấm sai trước đó bị làm mờ (`.eliminated`), còn các ô sai chưa bấm vẫn sáng nguyên độ tương phản như ô thắng.
+- **Nguyên nhân gốc rễ:** Class binding của `.color-tile` chỉ kiểm tra `eliminated: eliminatedHexes[item.hex]` mà không gồm điều kiện `|| (isRoundWon && item.hex !== target.hex)`.
+- **Giải pháp & Quy tắc phòng ngừa:** Cập nhật `eliminated: eliminatedHexes[item.hex] || (isRoundWon && item.hex !== target.hex)` kèm nhấn viền xanh cho `.color-tile.winner .tile-code`, đảm bảo khi thắng vòng chỉ duy nhất ô đáp án sáng nổi bật và toàn bộ ô sai còn lại đều được làm mờ; khóa hồi quy tại [native-views-flow.spec.ts](file:///c:/Users/Admin/Documents/CV_Truong%20Dinh%20Anh/CV/project-showcase/tests/native-views-flow.spec.ts).

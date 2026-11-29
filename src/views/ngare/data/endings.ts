@@ -112,4 +112,13 @@ export const ALL_ENDINGS: readonly EndingDefinition[] = [
     subtitle: 'Đứng trên đỉnh cao vật chất, nhưng ngoảnh lại chẳng còn mấy người thân bên cạnh.',
     isSpecial: true,
   },
+  {
+    id: 'vibe_founder',
+    icon: '🌐',
+    title: 'Thành Lập Vibe Platform',
+    condition: 'Đạt Tech Founder ở tuổi <= 30 với Kỹ năng >= 95',
+    subtitle:
+      'Bạn tự tay kiến tạo Vibe Platform — nơi hội tụ trò chơi trí tuệ, mô phỏng và nghệ thuật code!',
+    isSpecial: true,
+  },
 ]

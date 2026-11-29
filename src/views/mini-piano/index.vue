@@ -5,11 +5,14 @@ import { useMiniPianoStore } from '@/stores/miniPiano'
 import { createSafeAudioManager } from '@/utils/audio'
 import { copyTextWithFallback } from '@/utils/clipboard'
 import { getDailyDateKey } from '@/utils/daily-seed'
+import { unlockSecret } from '@/utils/easter-eggs'
 import { hasOpenDialog, isEditableEventTarget } from '@/utils/keyboard'
 import PianoKeyboard from './components/PianoKeyboard.vue'
 import {
+  SECRET_SONG_PRESET,
   SONG_PRESETS,
   calculateChallengeAccuracy,
+  detectSecretMelodyTrigger,
   formatMelodyDuration,
   formatPitchForOctave,
   formatRecordedMelodyText,
@@ -20,6 +23,7 @@ import {
 } from './engine'
 import type {
   ChallengeStats,
+  NotePitchClass,
   OctaveNumber,
   PianoKey,
   PianoPlayMode,
@@ -39,8 +43,14 @@ const selectedSong = ref<SongPreset>(SONG_PRESETS[0])
 const songStepIndex = ref(0)
 const isAutoPlaying = ref(false)
 const recentNotes = ref<string[]>([])
+const freePitchTrail = ref<NotePitchClass[]>([])
+const isSecretSongUnlocked = ref(false)
 const wrongFlashNote = ref<string | null>(null)
 const melodyNameInput = ref('')
+
+const availableSongs = computed(() =>
+  isSecretSongUnlocked.value ? [...SONG_PRESETS, SECRET_SONG_PRESET] : [...SONG_PRESETS],
+)
 
 // Challenge mode stats
 const challenge = ref<ChallengeStats>({
@@ -176,6 +186,28 @@ function triggerKey(key: PianoKey, isAutomated = false) {
     }
   } else if (expectedPitchClass.value === key.pitchClass) {
     songStepIndex.value = (songStepIndex.value + 1) % selectedSong.value.notes.length
+  }
+
+  if (!isAutomated && playMode.value === 'free') {
+    freePitchTrail.value = [...freePitchTrail.value.slice(-11), key.pitchClass]
+    const matchedMotif = detectSecretMelodyTrigger(freePitchTrail.value)
+    if (matchedMotif) {
+      freePitchTrail.value = []
+      isSecretSongUnlocked.value = true
+      unlockSecret('piano_melody_secret')
+      window.dispatchEvent(
+        new CustomEvent('vibe:secret-effect', {
+          detail: {
+            type: 'party',
+            title:
+              matchedMotif === 'birthday'
+                ? '🎂 Nhạc Sĩ Ẩn Danh — Happy Birthday!'
+                : '🦋 Nhạc Sĩ Ẩn Danh — Kìa Con Bướm Vàng!',
+            subtitle: 'Đã mở khóa bản nhạc ẩn Vibe Anthem!',
+          },
+        }),
+      )
+    }
   }
 
   const prevTimer = noteTimers.get(key.note)
@@ -645,7 +677,7 @@ onUnmounted(() => {
           <div class="trainer-top">
             <div class="song-tabs">
               <button
-                v-for="song in SONG_PRESETS"
+                v-for="song in availableSongs"
                 :key="song.id"
                 type="button"
                 class="song-tab"

@@ -18,10 +18,10 @@ defineProps<{
         <span>H (Tông màu)</span>
         <strong>{{ target.hslValue.h }}°</strong>
       </div>
-      <div class="ch-track">
+      <div class="ch-track ch-hue-spectrum">
         <div
-          class="ch-fill hue"
-          :style="{ width: `${(target.hslValue.h / 360) * 100}%` }"
+          class="ch-hue-marker"
+          :style="{ left: `${(target.hslValue.h / 360) * 100}%` }"
         />
       </div>
     </div>
@@ -121,10 +121,29 @@ defineProps<{
 }
 
 .ch-track {
+  position: relative;
   height: 7px;
   border-radius: 99px;
   background: var(--bg-elevated);
   overflow: hidden;
+}
+
+.ch-hue-spectrum {
+  background: linear-gradient(90deg, #ff5555, #fbbf24, #34d399, #22d3ee, #3b82f6, #a855f7, #ff5555);
+  overflow: visible;
+}
+
+.ch-hue-marker {
+  position: absolute;
+  top: 50%;
+  width: 9px;
+  height: 13px;
+  border-radius: 99px;
+  background: #ffffff;
+  border: 2px solid #090d16;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.55);
+  transition: left 0.3s ease;
 }
 
 .ch-fill {

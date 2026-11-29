@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import { useOopFlashcardsStore } from '@/stores/oopFlashcards'
 import { copyTextWithFallback } from '@/utils/clipboard'
 import { hasOpenDialog, isEditableEventTarget } from '@/utils/keyboard'
@@ -58,7 +59,6 @@ let rateTimer: ReturnType<typeof setTimeout> | null = null
 let shakeTimer: ReturnType<typeof setTimeout> | null = null
 let shakeRafId: number | null = null
 let copyTimer: ReturnType<typeof setTimeout> | null = null
-let resetConfirmTimer: ReturnType<typeof setTimeout> | null = null
 
 const isDone = computed(() => deck.value.length > 0 && currentIndex.value >= deck.value.length)
 const currentCard = computed<Flashcard | null>(() => deck.value[currentIndex.value] ?? null)
@@ -306,21 +306,11 @@ function handleKeydown(e: KeyboardEvent) {
 }
 
 function handleResetAll() {
-  if (!isConfirmingReset.value) {
-    isConfirmingReset.value = true
-    if (resetConfirmTimer) clearTimeout(resetConfirmTimer)
-    resetConfirmTimer = setTimeout(() => {
-      isConfirmingReset.value = false
-      resetConfirmTimer = null
-    }, 4000)
-    return
-  }
+  isConfirmingReset.value = true
+}
 
+function confirmResetAll() {
   isConfirmingReset.value = false
-  if (resetConfirmTimer) {
-    clearTimeout(resetConfirmTimer)
-    resetConfirmTimer = null
-  }
   store.resetProgress()
   rebuildDeck(false)
 }
@@ -336,7 +326,6 @@ onUnmounted(() => {
   if (shakeTimer) clearTimeout(shakeTimer)
   if (shakeRafId !== null) cancelAnimationFrame(shakeRafId)
   if (copyTimer) clearTimeout(copyTimer)
-  if (resetConfirmTimer) clearTimeout(resetConfirmTimer)
 })
 </script>
 
@@ -392,11 +381,10 @@ onUnmounted(() => {
         <button
           type="button"
           class="ghost-btn"
-          :class="{ confirming: isConfirmingReset }"
           title="Đặt lại toàn bộ tiến trình"
           @click="handleResetAll"
         >
-          {{ isConfirmingReset ? 'Xác nhận Reset?' : '↺ Reset' }}
+          ↺ Reset
         </button>
       </header>
 
@@ -796,6 +784,19 @@ onUnmounted(() => {
         </div>
       </div>
     </div>
+
+    <ConfirmDialog
+      v-model="isConfirmingReset"
+      title="Đặt lại toàn bộ tiến trình OOP Flashcards?"
+      description="Hành động này sẽ xóa toàn bộ thống kê học tập hiện tại của bạn:"
+      :details="[
+        'Danh sách thẻ đã đánh dấu Đã thuộc',
+        'Danh sách thẻ đánh dấu Cần ôn lại & điểm Quiz',
+      ]"
+      confirm-label="Xác nhận đặt lại"
+      cancel-label="Hủy bỏ"
+      @confirm="confirmResetAll"
+    />
   </div>
 </template>
 
@@ -808,7 +809,7 @@ onUnmounted(() => {
   color: var(--text);
   display: flex;
   justify-content: center;
-  padding: 0.75rem 1.1rem 1rem;
+  padding: 0.6rem 1.1rem 0.7rem;
   font-family: 'Inter', sans-serif;
 }
 
@@ -817,8 +818,8 @@ onUnmounted(() => {
   max-width: 1180px;
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
-  min-height: calc(100dvh - 1.75rem);
+  gap: 0.55rem;
+  min-height: calc(100dvh - 1.3rem);
 }
 
 .study-workspace {
@@ -835,7 +836,7 @@ onUnmounted(() => {
   flex-direction: column;
   gap: 0.55rem;
   min-width: 0;
-  max-height: calc(100dvh - 86px);
+  max-height: calc(100dvh - 76px);
   overflow-y: auto;
   padding-right: 2px;
 }
@@ -1237,7 +1238,7 @@ onUnmounted(() => {
 
 .stage {
   flex: 1;
-  min-height: clamp(320px, 55dvh, 450px);
+  min-height: clamp(300px, 52dvh, 430px);
   display: flex;
   align-items: stretch;
   min-width: 0;
@@ -1246,7 +1247,7 @@ onUnmounted(() => {
 .flip-card {
   position: relative;
   width: 100%;
-  min-height: clamp(320px, 55dvh, 450px);
+  min-height: clamp(300px, 52dvh, 430px);
   transform-style: preserve-3d;
   transition: transform 0.65s cubic-bezier(0.34, 1.56, 0.64, 1);
   cursor: pointer;

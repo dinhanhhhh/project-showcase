@@ -11,6 +11,7 @@
     "typecheck": "vue-tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:e2e": "playwright test",
     "generate:pages": "node scripts/generate-pages-json.mjs",
     "create:page": "node scripts/create-page.mjs",
     "prepare": "husky"
@@ -24,6 +25,7 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@tailwindcss/postcss": "^4.1.2",
     "@tsconfig/node22": "^22.0.2",
     "@types/node": "^22.13.11",

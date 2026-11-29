@@ -142,3 +142,42 @@
   --outline-strong: rgba(2, 132, 199, 0.42);
   --shadow-card: 0 14px 32px -12px rgba(15, 23, 42, 0.12);
 }
+
+[data-theme='retro'] {
+  /* Retro CRT — Secret Phosphor Terminal Theme */
+  --bg: #030a04;
+  --bg-sidebar: #061308;
+  --bg-card: #091d0c;
+  --bg-card-hover: #0e2a12;
+  --bg-elevated: #143819;
+  --bg-modal: #051107;
+  --bg-input: #07190a;
+  --surface-glass: rgba(8, 26, 11, 0.88);
+
+  --primary: #39ff14;
+  --primary-glow: rgba(57, 255, 20, 0.4);
+  --primary-soft: rgba(57, 255, 20, 0.14);
+  --accent: #ffb000;
+  --accent-glow: rgba(255, 176, 0, 0.36);
+  --accent-soft: rgba(255, 176, 0, 0.14);
+  --particle-rgb: 57, 255, 20;
+
+  --property-group-a: #39ff14;
+  --property-group-b: #00e5ff;
+  --property-group-c: #ff4757;
+  --property-group-d: #ffb000;
+  --success: #39ff14;
+  --warning: #ffb000;
+  --danger: #ff4757;
+  --danger-bg: rgba(255, 71, 87, 0.14);
+  --danger-border: rgba(255, 71, 87, 0.42);
+
+  --text: #d7ffd9;
+  --text-dim: #7fd486;
+  --text-muted: #4b9452;
+  --text-inverse: #030a04;
+
+  --outline: rgba(57, 255, 20, 0.22);
+  --outline-strong: rgba(57, 255, 20, 0.56);
+  --shadow-card: 0 14px 30px -10px rgba(0, 20, 4, 0.85);
+}

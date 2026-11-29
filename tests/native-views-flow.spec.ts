@@ -118,6 +118,20 @@ describe('Native Mini-App Interactive UI User Flows', () => {
     await wrapper.get('.lifeline-btn').trigger('click')
     await nextTick()
     expect(wrapper.findAll('.color-tile.eliminated').length).toBeGreaterThanOrEqual(1)
+
+    // Picking the non-eliminated matching tile wins the round and dims every other wrong tile
+    const targetRgb = wrapper.find('.target-code').text().replace(/\s+/g, '')
+    // Click tiles until winning or match rgb
+    for (const tile of wrapper.findAll('.color-tile')) {
+      if (!tile.classes().includes('eliminated')) {
+        await tile.trigger('click')
+        await nextTick()
+        if (wrapper.find('.color-tile.winner').exists()) break
+      }
+    }
+    expect(targetRgb.length).toBeGreaterThan(0)
+    expect(wrapper.findAll('.color-tile.winner')).toHaveLength(1)
+    expect(wrapper.findAll('.color-tile.eliminated')).toHaveLength(5)
     wrapper.unmount()
   })
 

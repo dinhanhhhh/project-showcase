@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useHomNayAnGiStore } from '@/stores/homNayAnGi'
 import { copyTextWithFallback } from '@/utils/clipboard'
+import { unlockSecret } from '@/utils/easter-eggs'
 import FoodAddForm from './components/FoodAddForm.vue'
 import { useFoodAudio } from './composables/useFoodAudio'
 import {
@@ -43,6 +44,8 @@ const brokenImageIds = ref<Record<string, boolean>>({})
 const dailyPlan = ref<DailyMealPlan | null>(null)
 const copiedDailyPlan = ref(false)
 const activeSideTab = ref<'menu' | 'add'>('menu')
+const consecutiveNoPickRolls = ref(0)
+const showNoodleSuggestion = ref(false)
 
 const newName = ref('')
 const newImage = ref('')
@@ -188,6 +191,11 @@ function rollRandomFood() {
       if (currentFood.value) {
         store.recordPick(currentFood.value)
         playReveal(store.isMuted)
+        consecutiveNoPickRolls.value += 1
+        if (consecutiveNoPickRolls.value >= 5) {
+          showNoodleSuggestion.value = true
+          unlockSecret('food_instant_noodle')
+        }
       }
       return
     }
@@ -242,8 +250,35 @@ function handleRemoveCustom(foodId: string) {
 }
 
 function pickFromMenu(food: FoodItem) {
+  consecutiveNoPickRolls.value = 0
+  showNoodleSuggestion.value = false
   currentFood.value = food
   store.recordPick(food)
+  playReveal(store.isMuted)
+}
+
+function handleToggleCurrentFavorite() {
+  if (!currentFood.value) return
+  consecutiveNoPickRolls.value = 0
+  showNoodleSuggestion.value = false
+  store.toggleFavorite(currentFood.value.id)
+}
+
+function acceptInstantNoodleEgg() {
+  const noodle: FoodItem = {
+    id: 'easter-instant-noodle',
+    name: 'Mì Gói Trứng Xúc Xích (Chốt Đơn Nhanh)',
+    image: '',
+    emoji: '🍜',
+    category: 'nuoc',
+    mealTimes: ['sang', 'trua', 'toi', 'an-vat'],
+    priceTier: 'tiet-kiem',
+    priceLabel: '15k cứu đói',
+  }
+  currentFood.value = noodle
+  consecutiveNoPickRolls.value = 0
+  showNoodleSuggestion.value = false
+  store.recordPick(noodle)
   playReveal(store.isMuted)
 }
 
@@ -434,7 +469,7 @@ onUnmounted(() => {
                 :class="{ active: isCurrentFavorite }"
                 title="Lưu yêu thích"
                 aria-label="Lưu món yêu thích"
-                @click="store.toggleFavorite(currentFood.id)"
+                @click="handleToggleCurrentFavorite"
               >
                 {{ isCurrentFavorite ? '★' : '☆' }}
               </button>
@@ -488,6 +523,30 @@ onUnmounted(() => {
             >
               📅 Gợi ý cả ngày
             </button>
+          </div>
+
+          <div
+            v-if="showNoodleSuggestion"
+            class="noodle-egg-banner"
+          >
+            <span>🍜 Quay {{ consecutiveNoPickRolls }} lần rồi chưa ưng... Hay là ăn mì gói? 😅</span>
+            <div class="noodle-egg-actions">
+              <button
+                type="button"
+                class="noodle-egg-btn"
+                @click="acceptInstantNoodleEgg"
+              >
+                Chốt mì gói 🍜
+              </button>
+              <button
+                type="button"
+                class="noodle-egg-close"
+                aria-label="Đóng gợi ý"
+                @click="showNoodleSuggestion = false; consecutiveNoPickRolls = 0"
+              >
+                ✕
+              </button>
+            </div>
           </div>
 
           <div
@@ -685,7 +744,7 @@ onUnmounted(() => {
   min-height: 100dvh;
   background: var(--bg);
   color: var(--text);
-  padding: 0.75rem 1rem 1rem;
+  padding: 0.55rem 1rem 0.65rem;
   overflow-x: clip;
   font-family: 'Inter', sans-serif;
 }
@@ -695,7 +754,7 @@ onUnmounted(() => {
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
+  gap: 0.45rem;
 }
 
 .food-header {
@@ -954,21 +1013,21 @@ onUnmounted(() => {
   background: var(--bg-card);
   border: 1px solid var(--outline);
   border-radius: 22px;
-  padding: 0.95rem 1.05rem;
+  padding: 0.78rem 0.95rem;
   backdrop-filter: blur(12px);
 }
 
 .spotlight-card {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 0.58rem;
   min-width: 0;
 }
 
 .dish-showcase {
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
+  gap: 0.5rem;
   transition: transform 0.15s ease;
 }
 
@@ -979,7 +1038,7 @@ onUnmounted(() => {
 .dish-media {
   position: relative;
   width: 100%;
-  height: clamp(200px, 34dvh, 265px);
+  height: clamp(180px, 30dvh, 235px);
   border-radius: 16px;
   overflow: hidden;
   background: var(--bg-sidebar);
@@ -1489,5 +1548,47 @@ onUnmounted(() => {
   .meal-pill small {
     display: none;
   }
+}
+
+.noodle-egg-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  padding: 0.58rem 0.85rem;
+  border-radius: 13px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-glow);
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.noodle-egg-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.noodle-egg-btn {
+  padding: 0.34rem 0.72rem;
+  border-radius: 9px;
+  background: var(--accent);
+  border: none;
+  color: var(--text-inverse);
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.noodle-egg-close {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--outline);
+  color: var(--text-dim);
+  cursor: pointer;
 }
 </style>

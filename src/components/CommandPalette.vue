@@ -24,15 +24,46 @@ const isOpen = ref(false)
 const query = ref('')
 const activeIndex = ref(0)
 const inputRef = ref<HTMLInputElement | null>(null)
+const listRef = ref<HTMLElement | null>(null)
+let lastPointerX = -1
+let lastPointerY = -1
 
 interface PaletteItem {
   id: string
   name: string
   description: string
-  path: string
+  path?: string
+  command?: 'matrix' | 'party' | 'about-dev'
   icon: string
   category: string
 }
+
+const SLASH_COMMANDS: readonly PaletteItem[] = [
+  {
+    id: '/matrix',
+    name: '/matrix — Mưa ma trận',
+    description: 'Bật hoặc tắt hiệu ứng mưa chữ Matrix trên toàn màn hình',
+    command: 'matrix',
+    icon: '🟩',
+    category: 'Lệnh ẩn',
+  },
+  {
+    id: '/party',
+    name: '/party — Pháo hoa tiệc tùng',
+    description: 'Bắn pháo hoa confetti ăn mừng ngay lập tức',
+    command: 'party',
+    icon: '🎉',
+    category: 'Lệnh ẩn',
+  },
+  {
+    id: '/about-dev',
+    name: '/about-dev — Hồ sơ tác giả',
+    description: 'Xem nhanh thẻ CV & công nghệ của Trương Đình Anh',
+    command: 'about-dev',
+    icon: '👨‍💻',
+    category: 'Lệnh ẩn',
+  },
+]
 
 const allItems = computed<PaletteItem[]>(() => {
   const homeItem: PaletteItem = {
@@ -41,6 +72,15 @@ const allItems = computed<PaletteItem[]>(() => {
     description: 'Quay về bảng điều khiển trung tâm Vibe Platform',
     path: '/',
     icon: '🏠',
+    category: 'Điều hướng',
+  }
+
+  const achievementsItem: PaletteItem = {
+    id: 'achievements',
+    name: 'Thành tựu & Hồ sơ Vibe',
+    description: 'Xem toàn bộ huy hiệu, bí mật ẩn và xuất thẻ hồ sơ PNG',
+    path: '/achievements',
+    icon: '🏆',
     category: 'Điều hướng',
   }
 
@@ -53,13 +93,21 @@ const allItems = computed<PaletteItem[]>(() => {
     category: p.category,
   }))
 
-  return [homeItem, ...appItems]
+  return [homeItem, achievementsItem, ...appItems]
 })
 
 const filteredItems = computed<PaletteItem[]>(() => {
   const q = query.value.trim().toLowerCase()
+  if (q.startsWith('/')) {
+    return SLASH_COMMANDS.filter(
+      (cmd) =>
+        cmd.id.includes(q) ||
+        cmd.name.toLowerCase().includes(q) ||
+        cmd.description.toLowerCase().includes(q),
+    )
+  }
   if (!q) return allItems.value
-  return allItems.value.filter(
+  return [...allItems.value, ...SLASH_COMMANDS].filter(
     (item) =>
       item.name.toLowerCase().includes(q) ||
       item.description.toLowerCase().includes(q) ||
@@ -70,6 +118,24 @@ const filteredItems = computed<PaletteItem[]>(() => {
 
 let previouslyFocusedEl: HTMLElement | null = null
 
+function scrollActiveItemIntoView() {
+  const container = listRef.value
+  if (!container) return
+  const activeEl = container.querySelector<HTMLElement>(
+    `[data-palette-idx="${activeIndex.value}"]`,
+  )
+  if (activeEl && typeof activeEl.scrollIntoView === 'function') {
+    activeEl.scrollIntoView({ block: 'nearest' })
+  }
+}
+
+function handlePointerMove(idx: number, e: MouseEvent) {
+  if (e.clientX === lastPointerX && e.clientY === lastPointerY) return
+  lastPointerX = e.clientX
+  lastPointerY = e.clientY
+  activeIndex.value = idx
+}
+
 function openPalette() {
   if (store.pages.length === 0) {
     void store.loadPages()
@@ -79,7 +145,10 @@ function openPalette() {
   isOpen.value = true
   query.value = ''
   activeIndex.value = 0
-  void nextTick(() => inputRef.value?.focus())
+  void nextTick(() => {
+    inputRef.value?.focus()
+    scrollActiveItemIntoView()
+  })
 }
 
 function closePalette() {
@@ -94,12 +163,23 @@ function closePalette() {
 function selectItem(item: PaletteItem) {
   previouslyFocusedEl = null
   closePalette()
-  void router.push(item.path)
+  if (item.command) {
+    window.dispatchEvent(
+      new CustomEvent('vibe:secret-effect', {
+        detail: { type: item.command },
+      }),
+    )
+    return
+  }
+  if (item.path) {
+    void router.push(item.path)
+  }
 }
 
 function handleKeydown(e: KeyboardEvent) {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
     e.preventDefault()
+    e.stopPropagation()
     if (isOpen.value) closePalette()
     else openPalette()
     return
@@ -109,22 +189,34 @@ function handleKeydown(e: KeyboardEvent) {
 
   if (e.key === 'Escape') {
     e.preventDefault()
+    e.stopPropagation()
     closePalette()
-  } else if (e.key === 'ArrowDown') {
+  } else if (e.key === 'ArrowDown' || e.key === 'Down') {
     e.preventDefault()
+    e.stopPropagation()
     if (filteredItems.value.length > 0) {
       activeIndex.value = (activeIndex.value + 1) % filteredItems.value.length
     }
-  } else if (e.key === 'ArrowUp') {
+  } else if (e.key === 'ArrowUp' || e.key === 'Up') {
     e.preventDefault()
+    e.stopPropagation()
     if (filteredItems.value.length > 0) {
       activeIndex.value =
         (activeIndex.value - 1 + filteredItems.value.length) % filteredItems.value.length
     }
+  } else if (e.key === 'Home' && filteredItems.value.length > 0) {
+    e.preventDefault()
+    e.stopPropagation()
+    activeIndex.value = 0
+  } else if (e.key === 'End' && filteredItems.value.length > 0) {
+    e.preventDefault()
+    e.stopPropagation()
+    activeIndex.value = filteredItems.value.length - 1
   } else if (e.key === 'Enter') {
     const target = filteredItems.value[activeIndex.value]
     if (target) {
       e.preventDefault()
+      e.stopPropagation()
       selectItem(target)
     }
   }
@@ -138,13 +230,26 @@ watch(query, () => {
   activeIndex.value = 0
 })
 
+watch(activeIndex, () => {
+  if (!isOpen.value) return
+  void nextTick(() => scrollActiveItemIntoView())
+})
+
+watch(filteredItems, (items) => {
+  if (items.length === 0) {
+    activeIndex.value = 0
+  } else if (activeIndex.value >= items.length) {
+    activeIndex.value = items.length - 1
+  }
+})
+
 onMounted(() => {
-  window.addEventListener('keydown', handleKeydown)
+  window.addEventListener('keydown', handleKeydown, true)
   window.addEventListener('vibe:open-palette', handleCustomOpenEvent)
 })
 
 onUnmounted(() => {
-  window.removeEventListener('keydown', handleKeydown)
+  window.removeEventListener('keydown', handleKeydown, true)
   window.removeEventListener('vibe:open-palette', handleCustomOpenEvent)
 })
 </script>
@@ -171,6 +276,9 @@ onUnmounted(() => {
               type="text"
               placeholder="Gõ tên trò chơi hoặc công cụ để nhảy nhanh..."
               aria-label="Tìm kiếm ứng dụng"
+              :aria-activedescendant="
+                filteredItems[activeIndex] ? `palette-opt-${activeIndex}` : undefined
+              "
               autocomplete="off"
             >
             <button
@@ -185,19 +293,22 @@ onUnmounted(() => {
 
           <div
             v-if="filteredItems.length > 0"
+            ref="listRef"
             class="palette-list"
             role="listbox"
             aria-label="Danh sách ứng dụng"
           >
             <button
               v-for="(item, idx) in filteredItems"
+              :id="`palette-opt-${idx}`"
               :key="item.id"
+              :data-palette-idx="idx"
               type="button"
               role="option"
               class="palette-item"
               :class="{ active: idx === activeIndex }"
               :aria-selected="idx === activeIndex"
-              @mouseenter="activeIndex = idx"
+              @mousemove="handlePointerMove(idx, $event)"
               @click="selectItem(item)"
             >
               <span class="item-icon">{{ item.icon }}</span>
@@ -323,7 +434,14 @@ onUnmounted(() => {
 
 .palette-item.active {
   background: var(--primary-soft);
-  border-color: var(--outline-strong);
+  border-color: var(--primary);
+  box-shadow:
+    inset 3px 0 0 var(--primary),
+    0 0 16px var(--primary-glow);
+}
+
+.palette-item.active .item-icon {
+  border-color: var(--primary);
 }
 
 .item-icon {

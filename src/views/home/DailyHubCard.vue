@@ -9,6 +9,7 @@ import {
   readCrossAppProgress,
 } from '@/utils/daily-challenge'
 import { getDailyDateKey } from '@/utils/daily-seed'
+import { ALL_ENDINGS } from '@/views/ngare/data/endings'
 import { OOP_FLASHCARDS } from '@/views/oop-flashcards/data'
 
 const challengeStore = useDailyChallengeStore()
@@ -63,7 +64,7 @@ onMounted(() => {
 const highlightBadges = computed(() => {
   const s = progressSummary.value
   return [
-    { icon: '🧭', label: 'Kết cục Ngã Rẽ', value: `${s.ngareEndingsUnlocked}/15` },
+    { icon: '🧭', label: 'Kết cục Ngã Rẽ', value: `${s.ngareEndingsUnlocked}/${ALL_ENDINGS.length}` },
     { icon: '♟️', label: 'Thắng Cờ Tướng', value: `${s.chessWins} ván` },
     { icon: '🎴', label: 'Thẻ OOP thuộc', value: `${s.oopMasteredCount}/${OOP_FLASHCARDS.length}` },
     { icon: '⌨️', label: 'Kỷ lục WPM', value: `${s.typingBestWpm}` },
@@ -146,7 +147,15 @@ const highlightBadges = computed(() => {
       <div class="cross-progress-strip">
         <div class="cross-head">
           <span class="cross-label">🏆 HỒ SƠ LIÊN ỨNG DỤNG</span>
-          <span class="cross-sub">{{ progressSummary.activeAppsCount }}/9 mini-app đã ghi nhận thành tích</span>
+          <div class="cross-head-right">
+            <span class="cross-sub">{{ progressSummary.activeAppsCount }}/9 mini-app đã ghi nhận thành tích</span>
+            <RouterLink
+              to="/achievements"
+              class="cross-detail-link"
+            >
+              Xem thành tựu &amp; Xuất thẻ →
+            </RouterLink>
+          </div>
         </div>
         <div class="cross-badges">
           <div
@@ -389,6 +398,24 @@ const highlightBadges = computed(() => {
   justify-content: space-between;
   gap: 0.6rem;
   flex-wrap: wrap;
+}
+
+.cross-head-right {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.cross-detail-link {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--primary);
+  text-decoration: none;
+}
+
+.cross-detail-link:hover {
+  text-decoration: underline;
 }
 
 .cross-label {

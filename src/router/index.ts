@@ -7,7 +7,15 @@ const modules = import.meta.glob(['../views/*/index.vue', '!../views/home/index.
 
 const router = createRouter({
   history: createWebHistory(),
-  routes: [{ path: '/', name: 'home', component: HomeView }, ...buildAppRoutes(modules)],
+  routes: [
+    { path: '/', name: 'home', component: HomeView },
+    {
+      path: '/achievements',
+      name: 'achievements',
+      component: () => import('@/views/home/AchievementsView.vue'),
+    },
+    ...buildAppRoutes(modules),
+  ],
 })
 
 router.afterEach((to) => {

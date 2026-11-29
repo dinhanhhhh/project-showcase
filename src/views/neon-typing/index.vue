@@ -5,6 +5,7 @@ import { useIntervalFn } from '@vueuse/core'
 import { useNeonTypingStore } from '@/stores/neonTyping'
 import { copyTextWithFallback } from '@/utils/clipboard'
 import { getDailyDateKey } from '@/utils/daily-seed'
+import { unlockSecret } from '@/utils/easter-eggs'
 import { hasOpenDialog } from '@/utils/keyboard'
 import TypingHistoryChart from './components/TypingHistoryChart.vue'
 import { useTypingAudio } from './composables/useTypingAudio'
@@ -41,6 +42,7 @@ const maxCombo = ref(0)
 const recentResults = ref<Array<{ word: string; ok: boolean }>>([])
 const isShaking = ref(false)
 const copiedResult = ref(false)
+const isOverdriveX2 = ref(false)
 
 let shakeTimer: ReturnType<typeof setTimeout> | null = null
 let shakeRafId: number | null = null
@@ -136,6 +138,7 @@ function resetGame(autoFocus = true) {
   combo.value = 0
   maxCombo.value = 0
   recentResults.value = []
+  isOverdriveX2.value = false
   if (autoFocus) {
     void nextTick(() => inputRef.value?.focus())
   }
@@ -183,6 +186,25 @@ function handleInput(e: Event) {
   if (!state.value.isActive && val.trim().length > 0) {
     state.value.isActive = true
     resume()
+  }
+
+  // Easter egg: gõ bí danh tác giả để bật Neon Overdrive x2 WPM
+  if (val.trim().toLowerCase() === 'truongdinhanh') {
+    isOverdriveX2.value = true
+    state.value.inputValue = ''
+    unlockSecret('typing_author_code')
+    playWordComplete(store.soundEnabled, 8)
+    window.dispatchEvent(
+      new CustomEvent('vibe:secret-effect', {
+        detail: {
+          type: 'toast',
+          icon: '⚡',
+          title: 'Neon Overdrive x2 Kích Hoạt!',
+          subtitle: 'Bí danh truongdinhanh — nhân đôi WPM ván này!',
+        },
+      }),
+    )
+    return
   }
 
   if (!val.endsWith(' ')) {
@@ -247,7 +269,8 @@ function finishGame() {
       : typingMode.value === 'daily_seed'
         ? 30
         : selectedDuration.value
-  state.value.score.wpm = calculateWPM(state.value.score.correctCount, spent)
+  const baseWpm = calculateWPM(state.value.score.correctCount, spent)
+  state.value.score.wpm = isOverdriveX2.value ? baseWpm * 2 : baseWpm
   state.value.score.accuracy = calculateAccuracy(
     state.value.score.correctCount,
     state.value.score.totalTyped,
@@ -577,6 +600,10 @@ async function copyTypingResult() {
           </div>
           <h2 class="result-wpm">
             {{ state.score.wpm }} <span>WPM</span>
+            <small
+              v-if="isOverdriveX2"
+              class="overdrive-tag"
+            >⚡ x2 OVERDRIVE</small>
           </h2>
         </div>
 
@@ -1049,6 +1076,14 @@ async function copyTypingResult() {
 .result-wpm span {
   font-size: 1.05rem;
   color: var(--text-dim);
+}
+
+.overdrive-tag {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 0.72rem;
+  letter-spacing: 1px;
+  color: var(--accent);
 }
 
 .result-grid {

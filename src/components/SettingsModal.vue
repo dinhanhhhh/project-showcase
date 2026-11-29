@@ -1,6 +1,13 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, watch } from 'vue'
-import { VIBE_THEMES, type VibeThemeId } from '@/composables/useHomeSettings'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
+import {
+  RETRO_THEME_OPTION,
+  VIBE_THEMES,
+  useDevMode,
+  type VibeThemeId,
+} from '@/composables/useHomeSettings'
+import { isRetroThemeUnlocked } from '@/utils/easter-eggs'
 import {
   buildBackupPayload,
   parseAndValidateBackup,
@@ -29,17 +36,20 @@ const emit = defineEmits<{
   (e: 'data-restored'): void
 }>()
 
+const { devMode, setDevMode } = useDevMode()
+const displayedThemes = computed(() =>
+  props.theme === 'retro' || isRetroThemeUnlocked()
+    ? [...VIBE_THEMES, RETRO_THEME_OPTION]
+    : [...VIBE_THEMES],
+)
+
 const isConfirmingClear = ref(false)
+const clearCompletedText = ref('')
 const backupStatus = ref<{ kind: 'ok' | 'err'; text: string } | null>(null)
 const fileInputRef = ref<HTMLInputElement | null>(null)
-let clearConfirmTimer: ReturnType<typeof setTimeout> | null = null
 
 function resetClearConfirm() {
   isConfirmingClear.value = false
-  if (clearConfirmTimer) {
-    clearTimeout(clearConfirmTimer)
-    clearConfirmTimer = null
-  }
 }
 
 function handleExportBackup() {
@@ -94,28 +104,29 @@ async function handleImportFile(event: Event) {
 
 function closeModal() {
   resetClearConfirm()
+  clearCompletedText.value = ''
   backupStatus.value = null
   emit('update:modelValue', false)
 }
 
 function handleClearClick() {
-  if (!isConfirmingClear.value) {
-    isConfirmingClear.value = true
-    if (clearConfirmTimer) clearTimeout(clearConfirmTimer)
-    clearConfirmTimer = setTimeout(() => {
-      isConfirmingClear.value = false
-      clearConfirmTimer = null
-    }, 4000)
-    return
-  }
+  clearCompletedText.value = ''
+  isConfirmingClear.value = true
+}
 
+function confirmClearData() {
   resetClearConfirm()
   emit('clear-data')
+  clearCompletedText.value = '✅ Đã xóa danh sách ghim và lịch sử mở gần đây.'
 }
 
 function handleKeydown(e: KeyboardEvent) {
   if (e.key === 'Escape' && props.modelValue) {
     e.preventDefault()
+    if (isConfirmingClear.value) {
+      resetClearConfirm()
+      return
+    }
     closeModal()
   }
 }
@@ -178,7 +189,7 @@ onUnmounted(() => {
           <label>🎨 Chủ đề giao diện (Theme)</label>
           <div class="theme-grid">
             <button
-              v-for="item in VIBE_THEMES"
+              v-for="item in displayedThemes"
               :key="item.id"
               type="button"
               class="theme-card"
@@ -240,6 +251,25 @@ onUnmounted(() => {
           </div>
         </section>
 
+        <section class="st-group st-row">
+          <div class="st-info">
+            <label for="devModeSwitch">🛠️ Chế độ Nhà phát triển (Dev Telemetry)</label>
+            <span class="desc">Hiện FPS trực tiếp, kích thước viewport và thống kê số node AI Minimax trong Cờ Tướng.</span>
+          </div>
+          <div class="st-switch">
+            <input
+              id="devModeSwitch"
+              :checked="devMode"
+              type="checkbox"
+              @change="setDevMode(($event.target as HTMLInputElement).checked)"
+            >
+            <label
+              for="devModeSwitch"
+              class="toggle"
+            />
+          </div>
+        </section>
+
         <section class="st-group backup-zone">
           <div class="st-info">
             <label>💾 Sao lưu &amp; Khôi phục dữ liệu</label>
@@ -284,17 +314,39 @@ onUnmounted(() => {
           <div class="st-info">
             <label>Đặt lại dữ liệu cá nhân</label>
             <span class="desc">Xóa danh sách ứng dụng đã ghim và lịch sử mở gần đây.</span>
+            <p
+              v-if="clearCompletedText"
+              class="clear-done-note"
+              role="status"
+              aria-live="polite"
+            >
+              {{ clearCompletedText }}
+            </p>
           </div>
           <button
             type="button"
             class="btn-danger"
-            :class="{ confirming: isConfirmingClear }"
             @click="handleClearClick"
           >
-            {{ isConfirmingClear ? 'Bấm lại để xác nhận' : 'Xóa dữ liệu' }}
+            🗑️ Xóa dữ liệu
           </button>
         </section>
       </div>
+
+      <ConfirmDialog
+        v-model="isConfirmingClear"
+        title="Xác nhận đặt lại dữ liệu cá nhân?"
+        description="Thao tác này sẽ xóa toàn bộ dữ liệu cá nhân sau đây trên trình duyệt:"
+        :details="[
+          'Danh sách ứng dụng đã ghim (Yêu thích)',
+          'Lịch sử ứng dụng mở gần đây',
+          'Tiến trình Thử thách hằng ngày (Daily Challenge)',
+        ]"
+        warning="Không thể hoàn tác — bạn nên Xuất sao lưu (.json) trước nếu muốn giữ lại."
+        confirm-label="Xác nhận xóa dữ liệu"
+        cancel-label="Hủy bỏ"
+        @confirm="confirmClearData"
+      />
     </div>
   </Teleport>
 </template>
@@ -599,5 +651,12 @@ onUnmounted(() => {
 
 .backup-status.err {
   color: var(--danger);
+}
+
+.clear-done-note {
+  margin-top: 0.35rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--primary);
 }
 </style>

@@ -372,6 +372,8 @@
       this.selectedSeed = 'wheat';
       this.weather = 'sunny';
       this.weatherTimeLeft = WEATHER_TYPES.sunny.durationSec;
+      this.rainWaterCount = 0;
+      this.rainbowDoubleYield = false;
       this.harvestCombo = 0;
       this.lastHarvestAt = 0;
       this.lastSavedAt = Date.now();
@@ -595,7 +597,11 @@
       // Cơ chế Thu Hoạch Vàng (15% bình thường, 30% khi trời Cầu Vồng)
       const goldenChance = this.weather === 'rainbow' ? 0.30 : 0.15;
       const isGolden = Math.random() < goldenChance;
-      const yieldCount = isGolden && barnFree >= 2 ? 2 : 1;
+      const baseYield = isGolden && barnFree >= 2 ? 2 : 1;
+      const yieldCount =
+        this.rainbowDoubleYield && this.weather === 'rainbow'
+          ? Math.min(barnFree, baseYield * 2)
+          : baseYield;
       const bonusGold = isGolden ? crop.sellPrice : 0;
 
       // Tính EXP gồm bonus Cầu Vồng (+50%) & Combo (+10%/step tối đa +50%)
@@ -650,12 +656,34 @@
       return { success: true, crop };
     }
 
+    recordRainWaterAction() {
+      if (this.weather !== 'rain') return { triggered: false, count: this.rainWaterCount || 0 };
+      this.rainWaterCount = (this.rainWaterCount || 0) + 1;
+      if (this.rainWaterCount >= 10) {
+        this.rainWaterCount = 0;
+        this.weather = 'rainbow';
+        this.rainbowDoubleYield = true;
+        this.weatherTimeLeft = WEATHER_TYPES.rainbow.durationSec;
+        try {
+          localStorage.setItem('vibe_secret_farm_rainbow', '1');
+        } catch (e) {}
+        this.notify('WEATHER_CHANGED', { weather: WEATHER_TYPES.rainbow });
+        this.save();
+        return { triggered: true, count: 10 };
+      }
+      this.save();
+      return { triggered: false, count: this.rainWaterCount };
+    }
+
     advanceWeather() {
       let nextWeather = 'sunny';
       if (this.weather === 'sunny') {
         nextWeather = Math.random() < 0.55 ? 'rain' : 'rainbow';
       } else {
         nextWeather = 'sunny';
+      }
+      if (nextWeather !== 'rainbow') {
+        this.rainbowDoubleYield = false;
       }
       this.weather = nextWeather;
       this.weatherTimeLeft = WEATHER_TYPES[nextWeather].durationSec;
@@ -787,6 +815,8 @@
       this.selectedSeed = 'wheat';
       this.weather = 'sunny';
       this.weatherTimeLeft = WEATHER_TYPES.sunny.durationSec;
+      this.rainWaterCount = 0;
+      this.rainbowDoubleYield = false;
       this.harvestCombo = 0;
       this.inventory = {
         seeds: { wheat: 6, cucumber: 4, eggplant: 0, pepper: 0, carrot: 0, corn: 0 },
@@ -810,6 +840,7 @@
           plots: this.plots,
           inventory: this.inventory,
           stats: this.stats,
+          rainWaterCount: this.rainWaterCount || 0,
           lastSavedAt: this.lastSavedAt
         }));
       } catch (e) {}
@@ -826,6 +857,7 @@
         this.barnCapacity = data.barnCapacity || 60;
         this.selectedTool = data.selectedTool || 'seed';
         this.selectedSeed = data.selectedSeed || 'wheat';
+        this.rainWaterCount = typeof data.rainWaterCount === 'number' ? data.rainWaterCount : 0;
         if (data.inventory) {
           this.inventory.seeds = { ...this.inventory.seeds, ...(data.inventory.seeds || {}) };
           this.inventory.crops = { ...this.inventory.crops, ...(data.inventory.crops || {}) };
@@ -1577,6 +1609,9 @@
         toastContainer: document.getElementById('toast-container'),
         profileModal: document.getElementById('profile-modal'),
         profileModalBody: document.getElementById('profile-modal-body'),
+        confirmResetModal: document.getElementById('confirm-reset-modal'),
+        btnCancelResetFarm: document.getElementById('btn-cancel-reset-farm'),
+        btnConfirmResetFarm: document.getElementById('btn-confirm-reset-farm'),
         hudProfileCard: document.getElementById('hud-profile-card')
       };
 
@@ -1794,6 +1829,42 @@
       document.getElementById('btn-close-levelup').addEventListener('click', () => {
         sound.playClick();
         this.dom.levelupModal.classList.add('hidden');
+      });
+
+      if (this.dom.confirmResetModal) {
+        this.dom.confirmResetModal.addEventListener('click', (e) => {
+          if (e.target === this.dom.confirmResetModal) {
+            sound.playClick();
+            this.closeConfirmResetModal();
+          }
+        });
+      }
+
+      if (this.dom.btnCancelResetFarm) {
+        this.dom.btnCancelResetFarm.addEventListener('click', () => {
+          sound.playClick();
+          this.closeConfirmResetModal();
+        });
+      }
+
+      if (this.dom.btnConfirmResetFarm) {
+        this.dom.btnConfirmResetFarm.addEventListener('click', () => {
+          state.resetFarm();
+          orderSystem.generateOrders(3);
+          if (window.farmRenderer) window.farmRenderer.renderInitial();
+          this.closeConfirmResetModal();
+          this.closeAllModals();
+          this.updateHUD();
+          this.updateWeatherHUD();
+          this.showToast('Đã khởi tạo nông trại mới tinh! 🌱', 'info');
+        });
+      }
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && this.dom.confirmResetModal && !this.dom.confirmResetModal.classList.contains('hidden')) {
+          e.preventDefault();
+          this.closeConfirmResetModal();
+        }
       });
     }
 
@@ -2028,6 +2099,17 @@
 
     handleWaterAll() {
       if (this.isBatchBusy) return;
+      if (state.weather === 'rain') {
+        sound.playWater();
+        const eggRes = state.recordRainWaterAction();
+        if (eggRes.triggered) {
+          this.showToast('🌈 Cầu vồng bí mật! 10 lần tưới dưới mưa — Nhân đôi sản lượng vụ này!', 'success');
+        } else {
+          this.showToast(`🌧️ Tưới dưới mưa (${eggRes.count}/10)... Trời dường như sắp hửng nắng!`, 'info');
+        }
+        this.updateHUD();
+        return;
+      }
       const waterablePlots = state.plots.filter(p => p.status === 'PLANTED_DRY' && p.cropId && !p.isWatered);
       if (waterablePlots.length === 0) {
         sound.playClick();
@@ -2423,38 +2505,38 @@
 
       const resetBtn = body.querySelector('#btn-reset-farm');
       if (resetBtn) {
-        let armTimer = null;
         resetBtn.addEventListener('click', () => {
-          if (resetBtn.dataset.armed !== 'true') {
-            resetBtn.dataset.armed = 'true';
-            resetBtn.textContent = '⚠️ Bấm lại để xác nhận!';
-            resetBtn.style.background = '#dc2626';
-            resetBtn.style.color = '#ffffff';
-            sound.playClick();
-            armTimer = setTimeout(() => {
-              resetBtn.dataset.armed = 'false';
-              resetBtn.textContent = '🔄 Chơi lại';
-              resetBtn.style.background = '#fee2e2';
-              resetBtn.style.color = '#b91c1c';
-            }, 4000);
-            return;
-          }
-          if (armTimer) clearTimeout(armTimer);
-          state.resetFarm();
-          orderSystem.generateOrders(3);
-          if (window.farmRenderer) window.farmRenderer.renderInitial();
-          this.closeAllModals();
-          this.updateHUD();
-          this.updateWeatherHUD();
-          this.showToast('Đã khởi tạo nông trại mới tinh! 🌱', 'info');
+          sound.playClick();
+          this.openConfirmResetModal();
         });
       }
 
       modal.classList.remove('hidden');
     }
 
+    openConfirmResetModal() {
+      if (!this.dom.confirmResetModal) return;
+      this.dom.confirmResetModal.classList.remove('hidden');
+      if (this.dom.btnCancelResetFarm) {
+        this.dom.btnCancelResetFarm.focus();
+      }
+    }
+
+    closeConfirmResetModal() {
+      if (this.dom.confirmResetModal) {
+        this.dom.confirmResetModal.classList.add('hidden');
+      }
+    }
+
     closeAllModals() {
-      [this.dom.shopModal, this.dom.barnModal, this.dom.ordersModal, this.dom.guideModal, this.dom.profileModal].forEach(m => {
+      [
+        this.dom.shopModal,
+        this.dom.barnModal,
+        this.dom.ordersModal,
+        this.dom.guideModal,
+        this.dom.profileModal,
+        this.dom.confirmResetModal,
+      ].forEach(m => {
         if (m) m.classList.add('hidden');
       });
       this.closeCropPicker();

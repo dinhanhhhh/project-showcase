@@ -2,16 +2,43 @@
 import { PIECE_CHARS } from '../constants'
 import type { CoTuongStats, MoveRecord } from '../types'
 
-defineProps<{
+const props = defineProps<{
   showStats: boolean
   stats: CoTuongStats
   moveHistory: readonly MoveRecord[]
   copiedNotation: boolean
+  replayStep?: number | null
 }>()
 
 const emit = defineEmits<{
   'copy-notation': []
+  'select-step': [step: number | null]
 }>()
+
+function activeStep(): number {
+  return props.replayStep ?? props.moveHistory.length
+}
+
+function goFirst() {
+  if (props.moveHistory.length === 0) return
+  emit('select-step', 0)
+}
+
+function goPrev() {
+  if (props.moveHistory.length === 0) return
+  const next = Math.max(0, activeStep() - 1)
+  emit('select-step', next)
+}
+
+function goNext() {
+  if (props.moveHistory.length === 0) return
+  const next = activeStep() + 1
+  emit('select-step', next >= props.moveHistory.length ? null : next)
+}
+
+function goLive() {
+  emit('select-step', null)
+}
 </script>
 
 <template>
@@ -36,14 +63,61 @@ const emit = defineEmits<{
   <div class="panel-card history-card">
     <div class="history-header-row">
       <h2>📜 Biên bản ván đấu</h2>
-      <button
+      <div
         v-if="moveHistory.length > 0"
-        type="button"
-        class="copy-notation-btn"
-        @click="emit('copy-notation')"
+        class="history-tools"
       >
-        {{ copiedNotation ? '✅ Đã chép' : '📋 Chép biên bản' }}
-      </button>
+        <div
+          class="replay-bar"
+          role="group"
+          aria-label="Tua lại lịch sử nước đi"
+        >
+          <button
+            type="button"
+            class="replay-btn"
+            :disabled="activeStep() <= 0"
+            title="Về nước đầu"
+            @click="goFirst"
+          >
+            ⏮
+          </button>
+          <button
+            type="button"
+            class="replay-btn"
+            :disabled="activeStep() <= 0"
+            title="Lùi 1 nước"
+            @click="goPrev"
+          >
+            ◀
+          </button>
+          <button
+            type="button"
+            class="replay-btn"
+            :disabled="replayStep === null"
+            title="Tiến 1 nước"
+            @click="goNext"
+          >
+            ▶
+          </button>
+          <button
+            type="button"
+            class="replay-btn live"
+            :class="{ active: replayStep === null }"
+            :disabled="replayStep === null"
+            title="Về trạng thái hiện tại"
+            @click="goLive"
+          >
+            ⏭ Live
+          </button>
+        </div>
+        <button
+          type="button"
+          class="copy-notation-btn"
+          @click="emit('copy-notation')"
+        >
+          {{ copiedNotation ? '✅ Đã chép' : '📋 Chép biên bản' }}
+        </button>
+      </div>
     </div>
     <div
       v-if="moveHistory.length === 0"
@@ -59,21 +133,28 @@ const emit = defineEmits<{
         v-for="(move, idx) in moveHistory"
         :key="idx"
         class="move-row"
+        :class="{ active: activeStep() === idx + 1 }"
       >
-        <span class="move-idx">#{{ idx + 1 }}</span>
-        <span
-          class="move-side"
-          :class="move.side"
+        <button
+          type="button"
+          class="move-jump-btn"
+          @click="emit('select-step', idx + 1 === moveHistory.length ? null : idx + 1)"
         >
-          {{ move.side === 'red' ? 'Đỏ' : 'Đen' }}
-        </span>
-        <span class="move-notation">{{ move.notation }}</span>
-        <span
-          v-if="move.capturedPiece"
-          class="move-cap"
-        >
-          ăn {{ PIECE_CHARS[move.capturedPiece.side][move.capturedPiece.type] }}
-        </span>
+          <span class="move-idx">#{{ idx + 1 }}</span>
+          <span
+            class="move-side"
+            :class="move.side"
+          >
+            {{ move.side === 'red' ? 'Đỏ' : 'Đen' }}
+          </span>
+          <span class="move-notation">{{ move.notation }}</span>
+          <span
+            v-if="move.capturedPiece"
+            class="move-cap"
+          >
+            ăn {{ PIECE_CHARS[move.capturedPiece.side][move.capturedPiece.type] }}
+          </span>
+        </button>
       </li>
     </ol>
   </div>
@@ -138,6 +219,44 @@ const emit = defineEmits<{
   flex-wrap: wrap;
 }
 
+.history-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.replay-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.18rem;
+  padding: 0.14rem;
+  border-radius: 8px;
+  background: var(--bg-sidebar);
+  border: 1px solid var(--outline);
+}
+
+.replay-btn {
+  padding: 0.14rem 0.38rem;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.replay-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.replay-btn.live.active {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
 .copy-notation-btn {
   padding: 0.2rem 0.55rem;
   border-radius: 7px;
@@ -172,13 +291,28 @@ const emit = defineEmits<{
 }
 
 .move-row {
+  border-radius: 7px;
+  background: var(--bg-sidebar);
+  border: 1px solid transparent;
+}
+
+.move-row.active {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.move-jump-btn {
+  width: 100%;
   display: flex;
   align-items: center;
   gap: 0.4rem;
   padding: 0.28rem 0.5rem;
-  border-radius: 7px;
-  background: var(--bg-sidebar);
+  background: transparent;
+  border: none;
+  color: var(--text);
   font-size: 0.76rem;
+  text-align: left;
+  cursor: pointer;
 }
 
 .move-idx {

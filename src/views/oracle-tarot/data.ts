@@ -231,3 +231,16 @@ export const ORACLE_CARDS: OracleCard[] = [
     image: '🪐',
   },
 ]
+
+export const THE_DEVELOPER_CARD: OracleCard = {
+  id: 'the-developer',
+  roman: 'XXII',
+  name: 'The Developer',
+  element: 'Code · Kiến tạo',
+  keyword: 'Đột phá',
+  message:
+    'Lá bài huyền thoại chỉ xuất hiện khi mọi mảnh ghép logic khớp hoàn hảo: cà phê đã rót, bug sắp bay màu và sản phẩm sắp cất cánh.',
+  advice:
+    'Tin vào tư duy hệ thống của bạn: chia nhỏ bài toán, giữ code sạch, chạy kiểm thử kỹ — thành công sẽ tự khắc deploy.',
+  image: '👨‍💻',
+}

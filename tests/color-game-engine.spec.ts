@@ -8,7 +8,9 @@ import {
   applyFiftyFifty,
   buildColorRound,
   buildDailyColorRound,
+  buildWrongPickFeedback,
   createSwatch,
+  describeColorReadingHint,
   formatColorPaletteSummary,
   formatColorSwatch,
   getComboMultiplier,
@@ -137,5 +139,18 @@ describe('Color Game Engine & Store', () => {
     const nanSwatch = createSwatch(Number.NaN, 128, Number.POSITIVE_INFINITY)
     expect(nanSwatch.rgb).toBe('rgb(0, 128, 0)')
     expect(nanSwatch.hex).toBe('#008000')
+  })
+
+  it('produces intuitive color reading hints and channel-comparison wrong-pick feedback', () => {
+    const purple = createSwatch(171, 150, 202)
+    const orange = createSwatch(204, 107, 87)
+
+    expect(describeColorReadingHint(purple, 'rgb')).toContain('Lam (B)')
+    expect(describeColorReadingHint(purple, 'hex')).toContain('R=AB')
+    expect(describeColorReadingHint(purple, 'hsl')).toContain('Vạch trắng')
+
+    const rgbFeedback = buildWrongPickFeedback(orange, purple, 'rgb')
+    expect(rgbFeedback).toContain('rgb(204, 107, 87)')
+    expect(rgbFeedback).toContain('ít Lam hơn')
   })
 })

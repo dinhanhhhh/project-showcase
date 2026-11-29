@@ -4,6 +4,7 @@ import { RouterLink } from 'vue-router'
 import { useColorGameStore } from '@/stores/colorGame'
 import { copyTextWithFallback } from '@/utils/clipboard'
 import { getDailyDateKey } from '@/utils/daily-seed'
+import { unlockSecret } from '@/utils/easter-eggs'
 import { hasOpenDialog, isEditableEventTarget } from '@/utils/keyboard'
 import ColorChannelBars from './components/ColorChannelBars.vue'
 import { useColorAudio } from './composables/useColorAudio'
@@ -17,12 +18,15 @@ import {
   applyFiftyFifty,
   buildColorRound,
   buildDailyColorRound,
+  buildWrongPickFeedback,
   createSwatch,
+  describeColorReadingHint,
   formatColorPaletteSummary,
   formatColorSwatch,
   getComboMultiplier,
   getFormatAccuracy,
   getRoundPoints,
+  isFunHexEgg,
 } from './engine'
 import type { ColorFormat, ColorGameMode, ColorSwatch, GridSize } from './types'
 
@@ -63,9 +67,11 @@ let paletteTimer: ReturnType<typeof setTimeout> | null = null
 
 const isCopied = ref(false)
 const isCopiedPalette = ref(false)
+const isGuideOpen = ref(false)
 const solvedSwatches = ref<ColorSwatch[]>([])
 
 const displayCode = computed(() => formatColorSwatch(target.value, colorFormat.value))
+const colorReadingHint = computed(() => describeColorReadingHint(target.value, colorFormat.value))
 
 const dailyBestScore = computed(() => store.dailyBestByDate?.[todayKey] ?? 0)
 
@@ -278,11 +284,17 @@ function handlePick(choice: ColorSwatch) {
     }
 
     const mult = getComboMultiplier(streak.value)
-    statusType.value = 'win'
-    statusText.value =
-      mult > 1
-        ? `Chính xác! +${earned} điểm (Combo x${mult} · Chuỗi ${streak.value} 🔥)`
-        : `Chính xác! +${earned} điểm (Chuỗi thắng ${streak.value} 🔥)`
+    if (isFunHexEgg(choice.hex)) {
+      unlockSecret('color_hex_pun')
+      statusType.value = 'win'
+      statusText.value = `🧪 Hex Pun Master! Đoán trúng mã màu hiếm ${choice.hex} (+${earned} điểm)`
+    } else {
+      statusType.value = 'win'
+      statusText.value =
+        mult > 1
+          ? `Chính xác! +${earned} điểm (Combo x${mult} · Chuỗi ${streak.value} 🔥)`
+          : `Chính xác! +${earned} điểm (Chuỗi thắng ${streak.value} 🔥)`
+    }
 
     const delayMs = gameMode.value === 'time_attack' ? 650 : 1000
     nextRoundTimer = setTimeout(startNewRound, delayMs)
@@ -303,11 +315,16 @@ function handlePick(choice: ColorSwatch) {
     }
 
     statusType.value = 'miss'
-    statusText.value = `Chưa đúng! Ô đó là ${formatColorSwatch(choice, colorFormat.value)} — thử ô khác nhé.`
+    statusText.value = buildWrongPickFeedback(choice, target.value, colorFormat.value)
   }
 }
 
 function handleKeydown(e: KeyboardEvent) {
+  if (e.key === 'Escape' && isGuideOpen.value) {
+    e.preventDefault()
+    isGuideOpen.value = false
+    return
+  }
   if (e.ctrlKey || e.metaKey || e.altKey) return
   if (isEditableEventTarget(e.target) || hasOpenDialog()) return
 
@@ -359,14 +376,23 @@ onUnmounted(() => {
           <p>RGB · HEX · HSL · Phím tắt <kbd>1–9</kbd>, <kbd>H</kbd> (50:50), <kbd>R</kbd> đổi màu</p>
         </div>
 
-        <button
-          type="button"
-          class="sound-btn"
-          :class="{ muted: !store.soundEnabled }"
-          @click="store.toggleSound()"
-        >
-          {{ store.soundEnabled ? '🔊' : '🔇' }}
-        </button>
+        <div class="header-actions">
+          <button
+            type="button"
+            class="guide-btn"
+            @click="isGuideOpen = true"
+          >
+            ❓ Cách chơi
+          </button>
+          <button
+            type="button"
+            class="sound-btn"
+            :class="{ muted: !store.soundEnabled }"
+            @click="store.toggleSound()"
+          >
+            {{ store.soundEnabled ? '🔊' : '🔇' }}
+          </button>
+        </div>
       </header>
 
       <!-- Thanh chỉ số -->
@@ -570,6 +596,9 @@ onUnmounted(() => {
                 :color-format="colorFormat"
                 :target="target"
               />
+              <p class="reading-clue">
+                {{ colorReadingHint }}
+              </p>
             </div>
 
             <div class="footer-bar">
@@ -638,7 +667,7 @@ onUnmounted(() => {
                 type="button"
                 class="color-tile"
                 :class="{
-                  eliminated: eliminatedHexes[item.hex],
+                  eliminated: eliminatedHexes[item.hex] || (isRoundWon && item.hex !== target.hex),
                   winner: isRoundWon && item.hex === target.hex,
                 }"
                 :style="{ backgroundColor: item.rgb }"
@@ -657,6 +686,58 @@ onUnmounted(() => {
           </div>
         </div>
       </main>
+    </div>
+
+    <div
+      v-if="isGuideOpen"
+      class="guide-backdrop"
+      @click.self="isGuideOpen = false"
+    >
+      <div
+        class="guide-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="color-guide-title"
+      >
+        <div class="guide-head">
+          <h2 id="color-guide-title">
+            🎨 Cách đọc mã &amp; suy luận màu
+          </h2>
+          <button
+            type="button"
+            class="guide-close"
+            aria-label="Đóng hướng dẫn"
+            @click="isGuideOpen = false"
+          >
+            ✕
+          </button>
+        </div>
+        <div class="guide-body">
+          <div class="guide-block">
+            <strong>1. Luật chơi</strong>
+            <p>Xem mã màu mục tiêu + 3 thanh kênh ở cột trái, sau đó chọn ô màu khớp nhất ở lưới bên phải (hoặc bấm phím <kbd>1–9</kbd>).</p>
+          </div>
+          <div class="guide-block">
+            <strong>2. Cách đọc RGB (0–255) &amp; HEX (#RRGGBB)</strong>
+            <p>Ba số lần lượt là <b>Đỏ (R) · Lục (G) · Lam (B)</b>. Kênh nào lớn màu nghiêng về phía đó; trộn 2 kênh cao: <em>Đỏ+Lục = Vàng</em>, <em>Đỏ+Lam = Tím</em>, <em>Lục+Lam = Xanh ngọc</em>. Cả 3 cùng cao → sáng/trắng, cùng thấp → tối. (HEX dùng cặp <code>00→FF</code>, chữ càng cao càng mạnh).</p>
+          </div>
+          <div class="guide-block">
+            <strong>3. Cách đọc HSL (H° · S% · L%)</strong>
+            <p>Nhìn <b>vạch trắng</b> trên thanh cầu vồng <code>H°</code> để biết đúng tông gốc; <code>S%</code> cao là màu rực (thấp là xám nhạt); <code>L%</code> cao là sáng nhạt, thấp là tối đậm.</p>
+          </div>
+          <div class="guide-block">
+            <strong>4. Mẹo loại trừ (không cần chọn bừa!)</strong>
+            <p>Mỗi lần chọn sai, ô đó sẽ hiện mã màu thật và game báo ngay <em>thừa/thiếu kênh nào</em> so với mục tiêu để bạn thu hẹp lựa chọn chính xác hơn, hoặc dùng <kbd>H</kbd> cho gợi ý 50:50.</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          class="guide-ok-btn"
+          @click="isGuideOpen = false"
+        >
+          Đã hiểu, chơi ngay!
+        </button>
+      </div>
     </div>
   </div>
 </template>
@@ -688,18 +769,35 @@ onUnmounted(() => {
   flex-wrap: wrap;
 }
 
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-shrink: 0;
+}
+
 .back-btn,
-.sound-btn {
-  padding: 0.44rem 0.85rem;
+.sound-btn,
+.guide-btn {
+  padding: 0.42rem 0.8rem;
   border-radius: 12px;
   background: var(--bg-card);
   border: 1px solid var(--outline);
   color: var(--primary);
   text-decoration: none;
   font-weight: 600;
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   cursor: pointer;
   flex-shrink: 0;
+}
+
+.guide-btn {
+  color: var(--text);
+}
+
+.guide-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary);
 }
 
 .sound-btn.muted {
@@ -996,13 +1094,14 @@ onUnmounted(() => {
   outline-offset: -2px;
 }
 
-.color-tile:hover:not(.eliminated) {
+.color-tile:hover:not(.eliminated):not(.winner) {
   transform: translateY(-4px) scale(1.02);
   border-color: var(--primary);
 }
 
 .color-tile.eliminated {
-  opacity: 0.26;
+  opacity: 0.24;
+  filter: saturate(0.55);
   transform: scale(0.96);
   cursor: not-allowed;
 }
@@ -1011,6 +1110,11 @@ onUnmounted(() => {
   border-color: var(--success);
   box-shadow: 0 0 28px var(--primary-glow);
   transform: scale(1.03);
+}
+
+.color-tile.winner .tile-code {
+  border: 1px solid var(--success);
+  color: var(--success);
 }
 
 .tile-code {
@@ -1291,5 +1395,116 @@ onUnmounted(() => {
   border-radius: 6px;
   border: 1px solid var(--outline);
   display: inline-block;
+}
+
+.reading-clue {
+  margin: 0.45rem 0 0;
+  padding: 0.4rem 0.65rem;
+  border-radius: 10px;
+  background: var(--bg-sidebar);
+  border: 1px solid var(--outline);
+  color: var(--text-dim);
+  font-size: 0.74rem;
+  line-height: 1.35;
+}
+
+.guide-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9500;
+  background: rgba(3, 8, 20, 0.76);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.guide-modal {
+  width: 100%;
+  max-width: 540px;
+  max-height: 88dvh;
+  overflow-y: auto;
+  background: var(--bg-modal);
+  border: 1px solid var(--outline-strong);
+  border-radius: 22px;
+  padding: 1.4rem 1.45rem;
+  color: var(--text);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.guide-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.guide-head h2 {
+  margin: 0;
+  font-family: 'Manrope', sans-serif;
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+
+.guide-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  border: 1px solid var(--outline);
+  background: var(--bg-card);
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.guide-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.guide-block {
+  padding: 0.7rem 0.85rem;
+  border-radius: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--outline);
+}
+
+.guide-block strong {
+  display: block;
+  font-size: 0.86rem;
+  color: var(--primary);
+  margin-bottom: 0.25rem;
+}
+
+.guide-block p {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.48;
+  color: var(--text-dim);
+}
+
+.guide-block kbd,
+.guide-block code {
+  padding: 0.08rem 0.34rem;
+  border-radius: 5px;
+  background: var(--bg-sidebar);
+  border: 1px solid var(--outline);
+  font-size: 0.74rem;
+  color: var(--text);
+}
+
+.guide-ok-btn {
+  padding: 0.68rem 1rem;
+  border-radius: 12px;
+  border: none;
+  background: var(--primary);
+  color: var(--text-inverse);
+  font-weight: 800;
+  font-size: 0.88rem;
+  cursor: pointer;
 }
 </style>

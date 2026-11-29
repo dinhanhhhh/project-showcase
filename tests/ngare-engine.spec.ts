@@ -482,8 +482,8 @@ describe('GameEngine - Ngã Rẽ Cuộc Đời', () => {
     }
 
     const endingIds = new Set(data.endings.map((e) => e.id))
-    expect(data.endings).toHaveLength(15)
-    expect(endingIds.size).toBe(15)
+    expect(data.endings).toHaveLength(16)
+    expect(endingIds.size).toBe(16)
 
     for (const trait of data.traits) {
       for (const key of Object.keys(trait.statModifiers)) {

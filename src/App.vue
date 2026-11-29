@@ -3,6 +3,7 @@ import { onMounted } from 'vue'
 import { RouterView } from 'vue-router'
 import BackToTop from '@/components/BackToTop.vue'
 import CommandPalette from '@/components/CommandPalette.vue'
+import VibeSecretEffects from '@/components/VibeSecretEffects.vue'
 import { applyThemeToDocument, type VibeThemeId } from '@/composables/useHomeSettings'
 
 onMounted(() => {
@@ -25,6 +26,7 @@ onMounted(() => {
     </RouterView>
     <BackToTop />
     <CommandPalette />
+    <VibeSecretEffects />
   </div>
 </template>
 

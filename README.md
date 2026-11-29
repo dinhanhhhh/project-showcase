@@ -46,7 +46,8 @@ Dự án được xây dựng với những công nghệ FE hiện đại nhất
 - **Validation:** [Zod](https://zod.dev/) (Schema validation cho Metadata)
 - **Mã nguồn tiện ích:** [VueUse](https://vueuse.org/)
 - **UI & Styling:** Không sử dụng Component Library bên thứ 3, code thuần CSS tối ưu hoá hoặc kết hợp [Tailwind CSS](https://tailwindcss.com/)
-- **Testing:** [Vitest](https://vitest.dev/) + Vue Test Utils (`22` test files / `219` unit & component tests)
+- **Testing & CI:** [Vitest](https://vitest.dev/) + Vue Test Utils (`23` test files / `226` unit & component tests), [Playwright](https://playwright.dev/) E2E Smoke & Layout Audit, GitHub Actions CI
+- **PWA & Extras:** Service Worker Offline Shell (`manifest.webmanifest`, `sw.js`), Trang Thành Tựu `/achievements` (xuất thẻ Curator PNG bằng Canvas), Developer Telemetry Mode và **16 Easter Eggs** bí mật toàn hệ thống
 
 ---
 
@@ -55,9 +56,9 @@ Dự án được xây dựng với những công nghệ FE hiện đại nhất
 1. **🏠 Home (Bộ định tuyến chính)**: 
    - Nơi hiển thị tất cả ứng dụng. Giao diện phi hành gia (Digital Curator) hiện đại với lưới thẻ ứng dụng, nút **🎲 Ngẫu nhiên**, lọc theo danh mục (`Trò chơi`, `Sáng tạo`, `Công cụ`, `Học tập`, `Tâm linh`) và sao lưu JSON.
 2. **🕹️ Ngã Rẽ Cuộc Đời (`ngare`)**: 
-   - Game nhập vai mô phỏng cuộc đời **83 sự kiện & 15 kết cục** (gồm 5 kết cục đặc biệt): chọn **5 Tính cách khởi đầu**, **4 Chuỗi Cốt Truyện** đa nhánh (Khởi nghiệp IPO, Tình yêu & Gia đình, An cư & Sổ hồng, Trung niên & Di sản), hệ thống **bậc thăng chức huyền thoại cấp 7–8** cho cả 6 nghề (mở khóa theo Kỹ năng + Quan hệ + Tài sản ròng), cơ chế **thất nghiệp khi layoff & tái tuyển dụng** cùng biến cố riêng cho lãnh đạo cấp cao, **Hành động chủ động hàng năm**, **Đầu tư Tài sản (Tiết kiệm / Cổ phiếu / Bất động sản) theo chu kỳ thị trường**, **Chuyển ngành nghề** sau tuổi 28, phím chọn nhanh `1–4` (xếp lưới 3 cột/2 cột khi có `>= 3` lựa chọn), âm thanh Web Audio, **Đồ thị cuộc đời SVG** (chép tóm tắt chuẩn `copyTextWithFallback`) + **Bảng Vàng Top 10 (Hall of Fame)** có tìm kiếm & sắp xếp Điểm / Tài sản lưu bền vững qua Pinia.
+   - Game nhập vai mô phỏng cuộc đời **83 sự kiện & 16 kết cục** (gồm 5 kết cục đặc biệt + 1 kết cục bí mật `vibe_founder`): chọn **5 Tính cách khởi đầu**, **4 Chuỗi Cốt Truyện** đa nhánh (Khởi nghiệp IPO, Tình yêu & Gia đình, An cư & Sổ hồng, Trung niên & Di sản), hệ thống **bậc thăng chức huyền thoại cấp 7–8** cho cả 6 nghề (mở khóa theo Kỹ năng + Quan hệ + Tài sản ròng), cơ chế **thất nghiệp khi layoff & tái tuyển dụng** cùng biến cố riêng cho lãnh đạo cấp cao, **Hành động chủ động hàng năm**, **Đầu tư Tài sản (Tiết kiệm / Cổ phiếu / Bất động sản) theo chu kỳ thị trường**, **Chuyển ngành nghề** sau tuổi 28, phím chọn nhanh `1–4` (xếp lưới 3 cột/2 cột khi có `>= 3` lựa chọn), âm thanh Web Audio, **Đồ thị cuộc đời SVG** (chép tóm tắt chuẩn `copyTextWithFallback`) + **Bảng Vàng Top 10 (Hall of Fame)** có tìm kiếm & sắp xếp Điểm / Tài sản lưu bền vững qua Pinia.
 3. **♟️ Cờ Tướng Master (`co-tuong`)** *(Native Vue 3)*:
-   - Game Cờ Tướng (Xiangqi) chuẩn luật quốc tế với AI Minimax Alpha-Beta 3 cấp độ, **10 Cờ Thế tàn cuộc** (bổ sung *Song Xa Tỏa Môn*, *Điền Giác Mã*, *Bạch Mã Khóa Tâm*, *Khai Thiên Mã*), **Đồng hồ bấm giờ** (5/10 phút), **Thanh đánh giá thế trận (Evaluation Bar)**, **chép biên bản ván đấu (`📋`)**, phím tắt `H`/`U`/`F`/`Esc`, nút Đầu hàng, chơi 2 người tại chỗ và lưu ván tự động bằng Pinia.
+   - Game Cờ Tướng (Xiangqi) chuẩn luật quốc tế với AI Minimax Alpha-Beta 3 cấp độ (hỗ trợ **Dev AI Telemetry**: `nodesVisited`, `thinkTimeMs`, `depth`), **10 Cờ Thế tàn cuộc** (bổ sung *Song Xa Tỏa Môn*, *Điền Giác Mã*, *Bạch Mã Khóa Tâm*, *Khai Thiên Mã*), **Đồng hồ bấm giờ** (5/10 phút), **Thanh đánh giá thế trận (Evaluation Bar)**, **Tua lại lịch sử từng nước (`⏮ ◀ ▶ ⏭ Live`) & chép biên bản ván đấu (`📋`)**, phím tắt `H`/`U`/`F`/`Esc`, nút Đầu hàng, chơi 2 người tại chỗ và lưu ván tự động bằng Pinia.
 4. **🎴 OOP Flashcards (`oop-flashcards`)** *(Native Vue 3)*:
    - Ứng dụng ôn tập **32 câu hỏi** phỏng vấn OOP, SOLID, **Design Patterns & Kiến trúc** (*Factory, Strategy, Observer, Decorator, Builder, Adapter, Facade, Thread-Safe Singleton, Immutability, DI*) với thẻ lật 3D, syntax highlighting an toàn, phím tắt, **chế độ Quiz trắc nghiệm chấm điểm**, bộ lọc **Chưa thuộc (`🎯`) & lọc theo độ khó**, bảng tiến độ 3 nhóm kiến thức (`Nền tảng OOP`, `4 Trụ cột OOP`, `SOLID & Patterns`) và lưu tiến trình qua Pinia.
 5. **🍜 Hôm Nay Ăn Gì (`hom-nay-an-gi`)** *(Native Vue 3)*:
@@ -73,7 +74,7 @@ Dự án được xây dựng với những công nghệ FE hiện đại nhất
 10. **🎹 Mini Piano (`mini-piano`)**: 
     - Đàn Synthesizer Piano 13 phím hỗ trợ **đa âm Polyphony**, nút **Sustain ngân vang (`1.85s`)**, **chuyển 3 quãng tám (`C3`/`C4`/`C5`)**, 4 âm sắc nhạc cụ, chế độ **Thử thách Giai điệu + 📅 Bài Hôm Nay (Daily PB)** trên **8 bản nhạc** (bổ sung *Für Elise*, *Canon in C*, *Bèo Dạt Mây Trôi*), nút **📋 Chép nốt** thu âm và **Thư viện lưu tối đa 5 bản thu Pinia**.
 11. **🎨 Color Game (`color-game`)**: 
-    - Trò chơi phản xạ thị giác nhận diện mã màu **RGB, HEX & HSL** (kèm thanh phân tích H/S/L và **thống kê độ chính xác riêng từng hệ màu**), chế độ **Tự do**, **Time Attack 45s (+2s/-3s, Combo x1–x3)** và **📅 Daily Seed 10 câu theo ngày**, dải **Bảng màu đã giải + 📋 Chép bảng màu**, phím tắt `1–9` (chọn ô), `H` (50:50), `R` (ván mới), nút **📋 Copy mã màu**, âm thanh cộng hưởng Web Audio và lưu kỷ lục + Daily PB qua Pinia.
+    - Trò chơi phản xạ thị giác nhận diện mã màu **RGB, HEX & HSL** (kèm thanh phân tích RGB/HSL có vạch chỉ tông cầu vồng, **gợi ý đọc mã màu trực quan**, **phản hồi so sánh kênh khi chọn sai** và nút **❓ Cách chơi**), chế độ **Tự do**, **Time Attack 45s (+2s/-3s, Combo x1–x3)** và **📅 Daily Seed 10 câu theo ngày**, dải **Bảng màu đã giải + 📋 Chép bảng màu**, phím tắt `1–9` (chọn ô), `H` (50:50), `R` (ván mới), nút **📋 Copy mã màu**, âm thanh cộng hưởng Web Audio và lưu kỷ lục + Daily PB qua Pinia.
 
 *(Các mini-app nằm tại thư mục `src/views/` và các app nhúng tĩnh nằm tại `public/apps/`)*
 
@@ -106,6 +107,7 @@ pnpm dev
 - `pnpm typecheck`: Kiểm tra tĩnh TypeScript trên toàn dự án.
 - `pnpm lint`: Chạy ESLint rà soát lỗi (Cấm dùng `any`).
 - `pnpm test`: Chạy toàn bộ Unit Test (Vitest).
+- `pnpm test:e2e`: Chạy Playwright E2E Smoke & Viewport Layout Audit trên toàn bộ routes.
 
 ---
 
@@ -114,7 +116,7 @@ pnpm dev
 Dự án áp dụng quy trình kiểm soát chất lượng tự động:
 1. **ESLint (Strict Mode):** Cấm sử dụng kiểu dữ liệu `any` để đảm bảo Type-safety tuyệt đối.
 2. **Husky & lint-staged:** Tự động chạy `lint` và sửa lỗi mỗi khi thực hiện `git commit`. Nếu có lỗi, commit sẽ bị chặn.
-3. **Unit & Component Testing:** Toàn bộ logic lõi của Game Engine, hợp đồng dữ liệu tĩnh (`tests/datasets-integrity.spec.ts`), backup/store resilience và luồng tương tác UI được kiểm thử bằng **Vitest** (`22/22` files · `219/219` tests) tại thư mục `tests/`.
+3. **Unit, Component & E2E Testing:** Toàn bộ logic lõi của Game Engine, hợp đồng dữ liệu tĩnh (`tests/datasets-integrity.spec.ts`), backup/store resilience và luồng tương tác UI được kiểm thử bằng **Vitest** (`23/23` files · `226/226` tests) tại thư mục `tests/`, kết hợp **Playwright** (`e2e/layout-and-smoke.spec.ts`) kiểm tra không tràn khung / không lỗi console trên Desktop (`1366×720`) và Mobile (`390×844`) qua GitHub Actions CI.
 4. **Build Sạch, Responsive (`360px+`), Lifecycle & Accessibility (A11y):** Bundle sản xuất `vite build` đạt **0 cảnh báo chunk**, dùng lưới `minmax(0, 1fr)` chống tràn khung `360px`, hỗ trợ điều hướng bàn phím (`Ctrl+K`, `Tab`, `Enter`, `Escape` qua `src/utils/keyboard.ts`), ARIA listbox, khôi phục focus khi đóng modal, `:focus-visible` rõ nét, `prefers-reduced-motion`, quản lý Web Audio an toàn (`src/utils/audio.ts`) và cleanup đầy đủ listener/timer trong `onUnmounted`.
 
 ---

@@ -581,7 +581,11 @@ function minimax(
   beta: number,
   isMaximizing: boolean,
   aiSide: Side,
+  counter?: { nodes: number },
 ): number {
+  if (counter) {
+    counter.nodes += 1
+  }
   const turnSide = isMaximizing ? aiSide : getOppositeSide(aiSide)
   const status = getGameStatus(turnSide, boardState)
 
@@ -610,7 +614,7 @@ function minimax(
     let bestVal = -Infinity
     for (const candidate of orderedMoves) {
       const nextBoard = applyMove(boardState, candidate.piece, candidate.to)
-      const val = minimax(nextBoard, depth - 1, currentAlpha, currentBeta, false, aiSide)
+      const val = minimax(nextBoard, depth - 1, currentAlpha, currentBeta, false, aiSide, counter)
       if (val > bestVal) bestVal = val
       if (bestVal > currentAlpha) currentAlpha = bestVal
       if (currentBeta <= currentAlpha) break
@@ -621,7 +625,7 @@ function minimax(
   let bestVal = Infinity
   for (const candidate of orderedMoves) {
     const nextBoard = applyMove(boardState, candidate.piece, candidate.to)
-    const val = minimax(nextBoard, depth - 1, currentAlpha, currentBeta, true, aiSide)
+    const val = minimax(nextBoard, depth - 1, currentAlpha, currentBeta, true, aiSide, counter)
     if (val < bestVal) bestVal = val
     if (bestVal < currentBeta) currentBeta = bestVal
     if (currentBeta <= currentAlpha) break
@@ -629,17 +633,28 @@ function minimax(
   return bestVal
 }
 
-export function findBestMove(
+export interface BotSearchTelemetry {
+  move: BotMove | null
+  nodesVisited: number
+  thinkTimeMs: number
+  depth: number
+}
+
+export function findBestMoveWithTelemetry(
   boardState: BoardState,
   aiSide: Side,
   difficulty: BotDifficulty = 'medium',
   rng: () => number = Math.random,
-): BotMove | null {
+): BotSearchTelemetry {
+  const start = typeof performance !== 'undefined' ? performance.now() : Date.now()
   const depth = difficulty === 'easy' ? 1 : difficulty === 'hard' ? 3 : 2
   const jitter = difficulty === 'easy' ? 25 : difficulty === 'medium' ? 5 : 0
+  const counter = { nodes: 0 }
 
   const rootMoves = collectOrderedMoves(boardState, aiSide)
-  if (rootMoves.length === 0) return null
+  if (rootMoves.length === 0) {
+    return { move: null, nodesVisited: 0, thinkTimeMs: 0, depth }
+  }
 
   let bestMove: BotMove = rootMoves[0]
   let bestScore = -Infinity
@@ -647,8 +662,9 @@ export function findBestMove(
   const beta = Infinity
 
   for (const candidate of rootMoves) {
+    counter.nodes += 1
     const nextBoard = applyMove(boardState, candidate.piece, candidate.to)
-    const rawScore = minimax(nextBoard, depth - 1, alpha, beta, false, aiSide)
+    const rawScore = minimax(nextBoard, depth - 1, alpha, beta, false, aiSide, counter)
     const noisyScore = jitter > 0 ? rawScore + (rng() - 0.5) * jitter : rawScore
 
     if (noisyScore > bestScore) {
@@ -660,7 +676,31 @@ export function findBestMove(
     }
   }
 
-  return bestMove
+  const end = typeof performance !== 'undefined' ? performance.now() : Date.now()
+  return {
+    move: bestMove,
+    nodesVisited: counter.nodes,
+    thinkTimeMs: Math.max(1, Math.round(end - start)),
+    depth,
+  }
+}
+
+export function findBestMove(
+  boardState: BoardState,
+  aiSide: Side,
+  difficulty: BotDifficulty = 'medium',
+  rng: () => number = Math.random,
+): BotMove | null {
+  return findBestMoveWithTelemetry(boardState, aiSide, difficulty, rng).move
+}
+
+export function isLoneSoldierWin(boardState: BoardState, winner: Side): boolean {
+  const winnerPieces = boardState.pieces.filter((p) => p.side === winner)
+  return (
+    winnerPieces.length === 2 &&
+    winnerPieces.some((p) => p.type === 'general') &&
+    winnerPieces.some((p) => p.type === 'soldier')
+  )
 }
 
 export function exportMoveNotationText(history: readonly MoveRecord[]): string {

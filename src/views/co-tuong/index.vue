@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import { useCoTuongStore } from '@/stores/coTuong'
+import { useDevMode } from '@/composables/useHomeSettings'
 import { copyTextWithFallback } from '@/utils/clipboard'
+import { unlockSecret } from '@/utils/easter-eggs'
 import ChessHistoryPanel from './components/ChessHistoryPanel.vue'
 import XiangqiBoard from './components/XiangqiBoard.vue'
 import { useCoTuongAudio } from './composables/useCoTuongAudio'
@@ -12,14 +15,17 @@ import {
   evaluateMatchAdvantage,
   exportMoveNotationText,
   findBestMove,
+  findBestMoveWithTelemetry,
   formatNotation,
   getGameStatus,
   getLegalMovesForPiece,
   getOppositeSide,
   getPieceAt,
+  isLoneSoldierWin,
   isRepetition,
   isSamePosition,
   replayHistory,
+  type BotSearchTelemetry,
 } from './engine'
 import type {
   BotDifficulty,
@@ -33,6 +39,7 @@ import type {
 
 const store = useCoTuongStore()
 const { playSound } = useCoTuongAudio()
+const { devMode } = useDevMode()
 
 const selectedPiece = ref<Piece | null>(null)
 const legalMoves = ref<Position[]>([])
@@ -41,6 +48,10 @@ const isBotThinking = ref(false)
 const manualFlipped = ref(false)
 const isVictoryModalOpen = ref(false)
 const copiedNotation = ref(false)
+const replayStepIndex = ref<number | null>(null)
+const lastBotTelemetry = ref<BotSearchTelemetry | null>(null)
+const isLoneSoldierVictory = ref(false)
+let hoaKeyBuffer = ''
 
 // Cờ Thế (Endgame Puzzles)
 const activePuzzleIndex = ref(0)
@@ -51,8 +62,11 @@ const redTimeSec = ref(0)
 const blackTimeSec = ref(0)
 const timedOutSide = ref<Side | null>(null)
 const resignedSide = ref<Side | null>(null)
+const isResignConfirmOpen = ref(false)
 
 let botTimer: ReturnType<typeof setTimeout> | null = null
+let botWorker: Worker | null = null
+let activeBotRequestId = 0
 let gameOverSoundTimer: ReturnType<typeof setTimeout> | null = null
 let copyNotationTimer: ReturnType<typeof setTimeout> | null = null
 let clockInterval: ReturnType<typeof setInterval> | null = null
@@ -91,6 +105,33 @@ function handleChessKeydown(e: KeyboardEvent) {
   }
 
   const lower = e.key.toLowerCase()
+  if (/^[a-z]$/.test(lower)) {
+    hoaKeyBuffer = (hoaKeyBuffer + lower).slice(-3)
+    if (hoaKeyBuffer === 'hoa' && store.gameMode === 'vs_bot' && !isGameOver.value) {
+      hoaKeyBuffer = ''
+      unlockSecret('chess_hoa_plea')
+      const humanScore = evaluateMatchAdvantage(
+        store.boardState,
+        store.currentPlayer,
+        store.gameStatus,
+      ).score
+      const humanWinning = store.humanSide === 'red' ? humanScore > 80 : humanScore < -80
+      window.dispatchEvent(
+        new CustomEvent('vibe:secret-effect', {
+          detail: {
+            type: 'toast',
+            icon: '🕊️',
+            title: 'AI Cờ Tướng phản hồi lời xin hòa:',
+            subtitle: humanWinning
+              ? 'Xin hòa luôn nha cao thủ, còn nước còn tát 😅'
+              : 'Đang lép vế mà đòi hòa à? Đánh tiếp đi bạn ơi! 😏',
+          },
+        }),
+      )
+      return
+    }
+  }
+
   if (lower === 'h') {
     e.preventDefault()
     requestHint()
@@ -104,6 +145,13 @@ function handleChessKeydown(e: KeyboardEvent) {
 }
 
 const activePuzzle = computed(() => XIANGQI_PUZZLES[activePuzzleIndex.value] ?? XIANGQI_PUZZLES[0])
+const isReplayingHistory = computed(() => replayStepIndex.value !== null)
+
+const displayedBoardState = computed(() => {
+  if (replayStepIndex.value === null) return store.boardState
+  const baseBoard = store.gameMode === 'puzzle' ? activePuzzle.value.boardState : undefined
+  return replayHistory(store.moveHistory.slice(0, replayStepIndex.value), baseBoard)
+})
 
 const isGameOver = computed(
   () =>
@@ -114,6 +162,13 @@ const isGameOver = computed(
     resignedSide.value !== null,
 )
 
+const canUndo = computed(
+  () =>
+    store.moveHistory.length > 0 &&
+    !isBotThinking.value &&
+    !(isGameOver.value && store.gameMode !== 'puzzle'),
+)
+
 const isBoardFlipped = computed(() => {
   if (store.gameMode === 'puzzle') return manualFlipped.value
   const autoFlip = store.gameMode === 'vs_bot' && store.humanSide === 'black'
@@ -121,7 +176,10 @@ const isBoardFlipped = computed(() => {
 })
 
 const lastMove = computed(() => {
-  const latest = store.moveHistory[store.moveHistory.length - 1]
+  const index =
+    replayStepIndex.value === null ? store.moveHistory.length - 1 : replayStepIndex.value - 1
+  if (index < 0) return null
+  const latest = store.moveHistory[index]
   return latest ? { from: latest.from, to: latest.to } : null
 })
 
@@ -267,14 +325,28 @@ function startClockIfNeeded() {
   }, 1000)
 }
 
+function recordMatchOutcomeOnce(outcome: 'win' | 'loss' | 'draw') {
+  if (store.matchResultRecorded) return
+  store.matchResultRecorded = true
+  store.recordResult(outcome)
+}
+
 function handleTimeout(loser: Side) {
   clearTimers()
   timedOutSide.value = loser
   isVictoryModalOpen.value = true
   if (store.gameMode === 'vs_bot') {
-    store.recordResult(loser === store.humanSide ? 'loss' : 'win')
+    recordMatchOutcomeOnce(loser === store.humanSide ? 'loss' : 'win')
   }
   playSound('gameover', store.soundEnabled)
+}
+
+function terminateBotWorker() {
+  activeBotRequestId += 1
+  if (botWorker) {
+    botWorker.terminate()
+    botWorker = null
+  }
 }
 
 function clearTimers() {
@@ -282,6 +354,7 @@ function clearTimers() {
     clearTimeout(botTimer)
     botTimer = null
   }
+  terminateBotWorker()
   if (gameOverSoundTimer) {
     clearTimeout(gameOverSoundTimer)
     gameOverSoundTimer = null
@@ -297,6 +370,7 @@ function isHumanTurn(): boolean {
 }
 
 function executeMove(piece: Piece, to: Position) {
+  if (isGameOver.value) return
   const from = { ...piece.position }
   const capturedPiece = getPieceAt(store.boardState, to)
   const nextBoard = applyMove(store.boardState, piece, to)
@@ -342,9 +416,18 @@ function executeMove(piece: Piece, to: Position) {
     if (store.gameMode === 'vs_bot') {
       if (isDecisive) {
         const winner = getOppositeSide(nextPlayer)
-        store.recordResult(winner === store.humanSide ? 'win' : 'loss')
+        const didHumanWin = winner === store.humanSide
+        recordMatchOutcomeOnce(didHumanWin ? 'win' : 'loss')
+        if (
+          didHumanWin &&
+          store.botDifficulty === 'hard' &&
+          isLoneSoldierWin(nextBoard, winner)
+        ) {
+          isLoneSoldierVictory.value = true
+          unlockSecret('chess_lone_soldier')
+        }
       } else {
-        store.recordResult('draw')
+        recordMatchOutcomeOnce('draw')
       }
     } else if (store.gameMode === 'puzzle' && isDecisive) {
       const winner = getOppositeSide(nextPlayer)
@@ -376,7 +459,7 @@ function requestHint() {
 }
 
 function handleSquareClick(pos: Position) {
-  if (isGameOver.value || isBotThinking.value || !isHumanTurn()) return
+  if (isReplayingHistory.value || isGameOver.value || isBotThinking.value || !isHumanTurn()) return
 
   if (selectedPiece.value) {
     const canMoveTo = legalMoves.value.some((m) => isSamePosition(m, pos))
@@ -413,6 +496,9 @@ function loadPuzzle(index: number) {
   isVictoryModalOpen.value = false
   timedOutSide.value = null
   resignedSide.value = null
+  replayStepIndex.value = null
+  isLoneSoldierVictory.value = false
+  lastBotTelemetry.value = null
 }
 
 function handleNextPuzzle() {
@@ -426,6 +512,9 @@ function handleNewGame() {
   legalMoves.value = []
   hintMove.value = null
   isVictoryModalOpen.value = false
+  replayStepIndex.value = null
+  isLoneSoldierVictory.value = false
+  lastBotTelemetry.value = null
   if (store.gameMode === 'puzzle') {
     loadPuzzle(activePuzzleIndex.value)
     return
@@ -436,18 +525,24 @@ function handleNewGame() {
 
 function handleResign() {
   if (isGameOver.value || store.gameMode === 'puzzle') return
+  isResignConfirmOpen.value = true
+}
+
+function confirmResign() {
+  if (isGameOver.value || store.gameMode === 'puzzle') return
+  isResignConfirmOpen.value = false
   clearTimers()
   const loser: Side = store.gameMode === 'vs_bot' ? store.humanSide : store.currentPlayer
   resignedSide.value = loser
   isVictoryModalOpen.value = true
   if (store.gameMode === 'vs_bot') {
-    store.recordResult('loss')
+    recordMatchOutcomeOnce('loss')
   }
   playSound('gameover', store.soundEnabled)
 }
 
 function handleUndo() {
-  if (store.moveHistory.length === 0) return
+  if (!canUndo.value) return
   clearTimers()
 
   const isBotGame = store.gameMode === 'vs_bot' || store.gameMode === 'puzzle'
@@ -471,6 +566,8 @@ function handleUndo() {
   isVictoryModalOpen.value = false
   timedOutSide.value = null
   resignedSide.value = null
+  replayStepIndex.value = null
+  isLoneSoldierVictory.value = false
   startClockIfNeeded()
 }
 
@@ -517,6 +614,7 @@ watch(
       clearTimeout(botTimer)
       botTimer = null
     }
+    terminateBotWorker()
     if (timedOut !== null || resigned !== null) {
       isBotThinking.value = false
       return
@@ -534,13 +632,57 @@ watch(
     }
 
     const aiDifficulty: BotDifficulty = mode === 'puzzle' ? 'hard' : store.botDifficulty
+    const requestId = activeBotRequestId
     isBotThinking.value = true
     botTimer = setTimeout(() => {
-      const best = findBestMove(store.boardState, currentPlayer, aiDifficulty)
-      isBotThinking.value = false
-      if (best) {
-        executeMove(best.piece, best.to)
+      if (requestId !== activeBotRequestId) return
+
+      const applyTelemetryResult = (telemetry: BotSearchTelemetry) => {
+        if (requestId !== activeBotRequestId) return
+        lastBotTelemetry.value = telemetry
+        isBotThinking.value = false
+        if (telemetry.move) {
+          executeMove(telemetry.move.piece, telemetry.move.to)
+        }
       }
+
+      if (typeof Worker !== 'undefined') {
+        try {
+          const worker = new Worker(new URL('./bot.worker.ts', import.meta.url), {
+            type: 'module',
+          })
+          botWorker = worker
+          worker.onmessage = (
+            event: MessageEvent<{ requestId: number; telemetry: BotSearchTelemetry }>,
+          ) => {
+            if (event.data.requestId !== requestId) return
+            worker.terminate()
+            if (botWorker === worker) botWorker = null
+            applyTelemetryResult(event.data.telemetry)
+          }
+          worker.onerror = () => {
+            worker.terminate()
+            if (botWorker === worker) botWorker = null
+            if (requestId !== activeBotRequestId) return
+            applyTelemetryResult(
+              findBestMoveWithTelemetry(store.boardState, currentPlayer, aiDifficulty),
+            )
+          }
+          worker.postMessage({
+            requestId,
+            boardState: cloneBoardState(store.boardState),
+            aiSide: currentPlayer,
+            difficulty: aiDifficulty,
+          })
+          return
+        } catch {
+          botWorker = null
+        }
+      }
+
+      applyTelemetryResult(
+        findBestMoveWithTelemetry(store.boardState, currentPlayer, aiDifficulty),
+      )
     }, 360)
   },
   { immediate: true },
@@ -572,6 +714,7 @@ onUnmounted(() => {
         <RouterLink
           to="/"
           class="back-btn"
+          @click="clearTimers"
         >
           ← Về Launcher
         </RouterLink>
@@ -724,16 +867,37 @@ onUnmounted(() => {
 
             <div class="board-main-wrap">
               <XiangqiBoard
-                :board-state="store.boardState"
+                :board-state="displayedBoardState"
                 :current-player="store.currentPlayer"
-                :selected-piece="selectedPiece"
-                :legal-moves="legalMoves"
+                :selected-piece="isReplayingHistory ? null : selectedPiece"
+                :legal-moves="isReplayingHistory ? [] : legalMoves"
                 :last-move="lastMove"
-                :hint-move="hintMove"
+                :hint-move="isReplayingHistory ? null : hintMove"
                 :flipped="isBoardFlipped"
                 @square-click="handleSquareClick"
               />
             </div>
+          </div>
+
+          <div
+            v-if="isReplayingHistory"
+            class="hint-banner replay-mode-banner"
+          >
+            ⏪ Đang xem lại nước <strong>{{ replayStepIndex }}/{{ store.moveHistory.length }}</strong>
+            <button
+              type="button"
+              class="replay-live-link"
+              @click="replayStepIndex = null"
+            >
+              Về hiện tại ⏭
+            </button>
+          </div>
+
+          <div
+            v-if="devMode && lastBotTelemetry"
+            class="hint-banner dev-ai-telemetry"
+          >
+            🛠️ AI Telemetry · Depth {{ lastBotTelemetry.depth }} · {{ lastBotTelemetry.nodesVisited.toLocaleString() }} nodes · {{ lastBotTelemetry.thinkTimeMs }}ms
           </div>
 
           <div
@@ -939,7 +1103,12 @@ onUnmounted(() => {
               <button
                 type="button"
                 class="btn-secondary"
-                :disabled="store.moveHistory.length === 0 || isBotThinking"
+                :disabled="!canUndo"
+                :title="
+                  isGameOver && store.gameMode !== 'puzzle'
+                    ? 'Ván đã kết thúc — hãy bấm Ván mới hoặc dùng thanh Tua lại nước đi'
+                    : 'Đi lại nước vừa đánh'
+                "
                 @click="handleUndo"
               >
                 ↩ Đi lại
@@ -972,7 +1141,9 @@ onUnmounted(() => {
             :stats="store.stats"
             :move-history="store.moveHistory"
             :copied-notation="copiedNotation"
+            :replay-step="replayStepIndex"
             @copy-notation="copyMoveNotation"
+            @select-step="replayStepIndex = $event"
           />
         </aside>
       </div>
@@ -1000,6 +1171,12 @@ onUnmounted(() => {
           }}
         </div>
         <h2>{{ statusBanner }}</h2>
+        <p
+          v-if="isLoneSoldierVictory"
+          class="secret-award-pill"
+        >
+          🏅 Danh hiệu ẩn: Tốt Thí Thành Vương!
+        </p>
         <p class="victory-meta">
           Tổng cộng <strong>{{ store.moveHistory.length }}</strong> nước đi · Quân Đỏ ăn {{ capturedByRed.length }} · Quân Đen ăn {{ capturedByBlack.length }}
         </p>
@@ -1030,6 +1207,16 @@ onUnmounted(() => {
         </div>
       </div>
     </div>
+
+    <ConfirmDialog
+      v-model="isResignConfirmOpen"
+      title="Xác nhận đầu hàng ván cờ?"
+      description="Nếu nhận thua lúc này, đối phương sẽ thắng ván hiện tại ngay lập tức."
+      icon="🏳️"
+      confirm-label="Xác nhận đầu hàng"
+      cancel-label="Đánh tiếp"
+      @confirm="confirmResign"
+    />
   </div>
 </template>
 
@@ -1037,6 +1224,7 @@ onUnmounted(() => {
 .chess-page {
   --board-w: clamp(460px, min(535px, calc((100dvh - 175px) * 0.95)), 535px);
   min-height: 100dvh;
+  overflow-x: clip;
   background: var(--bg);
   color: var(--text);
   padding: 0.35rem 1.25rem;
@@ -1045,6 +1233,7 @@ onUnmounted(() => {
 
 .chess-shell {
   max-width: 1140px;
+  min-width: 0;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -1203,6 +1392,7 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   gap: 0.32rem;
+  min-width: 0;
 }
 
 .board-stage-row {
@@ -1404,6 +1594,7 @@ onUnmounted(() => {
   gap: 0.55rem;
   max-height: calc(var(--board-w) * 0.97 + 94px);
   min-height: 0;
+  min-width: 0;
 }
 
 .panel-card {
@@ -1590,6 +1781,44 @@ onUnmounted(() => {
   text-align: center;
 }
 
+.replay-mode-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  background: var(--primary-soft);
+  border-color: var(--outline-strong);
+}
+
+.replay-live-link {
+  padding: 0.16rem 0.55rem;
+  border-radius: 7px;
+  background: var(--primary);
+  border: none;
+  color: var(--text-inverse);
+  font-size: 0.74rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.dev-ai-telemetry {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  background: var(--bg-sidebar);
+  border-color: var(--outline-strong);
+  color: var(--primary);
+}
+
+.secret-award-pill {
+  padding: 0.36rem 0.85rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-glow);
+  color: var(--accent);
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
 .victory-backdrop {
   position: fixed;
   inset: 0;
@@ -1663,11 +1892,11 @@ onUnmounted(() => {
 
 @media (max-width: 880px) {
   .chess-page {
-    padding-bottom: 4.5rem;
+    padding: 0.45rem 0.65rem 4.5rem;
   }
 
   .chess-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .control-column {
@@ -1677,6 +1906,34 @@ onUnmounted(() => {
   .title-block {
     order: 3;
     flex-basis: 100%;
+  }
+}
+
+@media (max-width: 640px) {
+  .setting-group {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.32rem;
+  }
+
+  .setting-label {
+    min-width: 0;
+  }
+
+  .segmented {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .segmented button {
+    min-width: 0;
+    padding: 0.36rem 0.25rem;
+    font-size: 0.72rem;
+    white-space: normal;
+  }
+
+  .captured-strip {
+    flex-wrap: wrap;
   }
 }
 

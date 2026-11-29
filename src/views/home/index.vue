@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import AppSidebar from '@/components/AppSidebar.vue'
 import SettingsModal from '@/components/SettingsModal.vue'
-import { VIBE_THEMES, useHomeSettings } from '@/composables/useHomeSettings'
+import { useHomeSettings } from '@/composables/useHomeSettings'
 import { useParticlesBackground } from '@/composables/useParticlesBackground'
 import { useDailyChallengeStore } from '@/stores/useDailyChallengeStore'
 import { usePagesStore } from '@/stores/usePagesStore'
 import type { PageEntry } from '@/types/page'
+import { getSeasonalGreeting, unlockSecret } from '@/utils/easter-eggs'
 import { hasOpenDialog, isEditableEventTarget } from '@/utils/keyboard'
 import { pickSurprisePage } from '@/utils/launcher'
 import DailyHubCard from './DailyHubCard.vue'
@@ -125,7 +126,11 @@ const dailyChallengeStore = useDailyChallengeStore()
 const searchQuery = ref('')
 const selectedCategory = ref('all')
 const onlyShowFavorites = ref(false)
+const activeSidebarSection = ref<'home' | 'favorites' | 'categories'>('home')
+const isCategorySpotlight = ref(false)
 const searchInputRef = ref<HTMLInputElement | null>(null)
+const controlsToolbarRef = ref<HTMLElement | null>(null)
+let categorySpotlightTimer: ReturnType<typeof setTimeout> | null = null
 
 const {
   userName,
@@ -133,11 +138,15 @@ const {
   enableParticles,
   isSidebarCollapsed,
   theme,
+  availableThemes,
   viewMode,
   sortMode,
   isSettingsOpen,
   toggleSidebar,
+  unlockAndActivateRetro,
 } = useHomeSettings()
+
+const seasonalGreeting = getSeasonalGreeting()
 
 function launchSurpriseApp() {
   const pool = filteredPages.value.length > 0 ? filteredPages.value : store.pages
@@ -176,22 +185,48 @@ function getThemeAccent(page: PageEntry): string {
   return theme.value === 'arctic' ? visual.accentLight : visual.accent
 }
 
+function triggerCategorySpotlight() {
+  isCategorySpotlight.value = true
+  if (categorySpotlightTimer) clearTimeout(categorySpotlightTimer)
+  categorySpotlightTimer = setTimeout(() => {
+    isCategorySpotlight.value = false
+    categorySpotlightTimer = null
+  }, 2200)
+}
+
 function setView(view: 'home' | 'favorites' | 'categories') {
+  activeSidebarSection.value = view
   if (view === 'home') {
     onlyShowFavorites.value = false
     selectedCategory.value = 'all'
     searchQuery.value = ''
+    isCategorySpotlight.value = false
+    if (typeof window.scrollTo === 'function') {
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
   } else if (view === 'favorites') {
     onlyShowFavorites.value = true
+    isCategorySpotlight.value = false
   } else {
     onlyShowFavorites.value = false
-    document.querySelector('.controls-toolbar')?.scrollIntoView({ behavior: 'smooth' })
+    triggerCategorySpotlight()
+    const toolbarEl = controlsToolbarRef.value ?? document.querySelector('.controls-toolbar')
+    if (toolbarEl && typeof toolbarEl.scrollIntoView === 'function') {
+      toolbarEl.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }
+    void nextTick(() => {
+      const targetPill =
+        toolbarEl?.querySelector<HTMLButtonElement>('.cat-pill.active') ??
+        toolbarEl?.querySelector<HTMLButtonElement>('.cat-pill')
+      targetPill?.focus({ preventScroll: true })
+    })
   }
 }
 
 function selectCategoryPill(category: string) {
   onlyShowFavorites.value = false
   selectedCategory.value = category
+  activeSidebarSection.value = category === 'all' ? 'home' : 'categories'
 }
 
 function openPalette() {
@@ -268,16 +303,29 @@ function handleGlobalKeydown(e: KeyboardEvent) {
   }
 }
 
+function handleRetroActivated() {
+  unlockAndActivateRetro()
+}
+
 onMounted(() => {
   if (store.pages.length === 0) {
     void store.loadPages()
   }
   initParticles()
+  if (seasonalGreeting.id) {
+    unlockSecret(seasonalGreeting.id)
+  }
   window.addEventListener('keydown', handleGlobalKeydown)
+  window.addEventListener('vibe:theme-retro-activated', handleRetroActivated)
 })
 
 onUnmounted(() => {
   window.removeEventListener('keydown', handleGlobalKeydown)
+  window.removeEventListener('vibe:theme-retro-activated', handleRetroActivated)
+  if (categorySpotlightTimer) {
+    clearTimeout(categorySpotlightTimer)
+    categorySpotlightTimer = null
+  }
 })
 </script>
 
@@ -287,6 +335,20 @@ onUnmounted(() => {
       ref="canvasRef"
       class="nebula-canvas"
     />
+
+    <!-- Hoa mai vàng rơi khi ghé thăm dịp Tết Nguyên Đán -->
+    <div
+      v-if="seasonalGreeting.isTet"
+      class="tet-petals"
+      aria-hidden="true"
+    >
+      <span
+        v-for="idx in 8"
+        :key="`tet-petal-${idx}`"
+        class="tet-petal"
+        :style="{ left: `${idx * 11.5}%`, animationDelay: `${idx * 0.7}s` }"
+      >🌼</span>
+    </div>
 
     <AppSidebar
       :is-sidebar-collapsed="isSidebarCollapsed"
@@ -298,8 +360,10 @@ onUnmounted(() => {
       :total-apps="store.pages.length"
       :favorite-count="store.favoritePages.length"
       :theme="theme"
+      :active-section="activeSidebarSection"
       @toggle-sidebar="toggleSidebar"
       @open-settings="isSettingsOpen = true"
+      @open-achievements="router?.push('/achievements')"
       @set-view="setView"
       @update:theme="theme = $event"
     />
@@ -331,6 +395,13 @@ onUnmounted(() => {
           >
             ⭐ {{ store.favoritePages.length }}
           </button>
+          <RouterLink
+            to="/achievements"
+            class="m-btn"
+            aria-label="Hồ sơ & Thành tựu"
+          >
+            🏆
+          </RouterLink>
           <button
             type="button"
             class="m-btn"
@@ -345,9 +416,18 @@ onUnmounted(() => {
       <!-- Hero Banner & Quick Theme Bar -->
       <header class="hub-hero">
         <div class="hero-top-row">
-          <div class="eyebrow-pill">
-            <span class="pulse-dot" />
-            <span>DIGITAL CURATOR · VIBE PLATFORM</span>
+          <div class="eyebrow-group">
+            <div class="eyebrow-pill">
+              <span class="pulse-dot" />
+              <span>DIGITAL CURATOR · VIBE PLATFORM</span>
+            </div>
+            <div
+              v-if="seasonalGreeting.id"
+              class="seasonal-pill"
+              :title="seasonalGreeting.subtitle"
+            >
+              {{ seasonalGreeting.badge }}
+            </div>
           </div>
 
           <div
@@ -356,7 +436,7 @@ onUnmounted(() => {
             aria-label="Chọn nhanh chủ đề màu"
           >
             <button
-              v-for="t in VIBE_THEMES"
+              v-for="t in availableThemes"
               :key="t.id"
               type="button"
               class="theme-dot-btn"
@@ -457,7 +537,11 @@ onUnmounted(() => {
       </section>
 
       <!-- Thanh Tìm kiếm, Bộ lọc & Chế độ hiển thị -->
-      <section class="controls-toolbar">
+      <section
+        ref="controlsToolbarRef"
+        class="controls-toolbar"
+        :class="{ 'is-spotlight': isCategorySpotlight }"
+      >
         <div class="toolbar-top">
           <div class="search-box">
             <span class="s-icon">🔍</span>
@@ -836,6 +920,46 @@ onUnmounted(() => {
   letter-spacing: 1.2px;
 }
 
+.eyebrow-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.seasonal-pill {
+  padding: 0.28rem 0.72rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-glow);
+  color: var(--accent);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.tet-petals {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 2;
+}
+
+.tet-petal {
+  position: absolute;
+  top: -28px;
+  font-size: 1rem;
+  opacity: 0;
+  animation: tetFall 11s linear infinite;
+}
+
+@keyframes tetFall {
+  0% { transform: translateY(-20px) rotate(0deg); opacity: 0; }
+  12% { opacity: 0.85; }
+  88% { opacity: 0.75; }
+  100% { transform: translateY(102dvh) rotate(280deg); opacity: 0; }
+}
+
 .pulse-dot {
   width: 7px;
   height: 7px;
@@ -1126,6 +1250,16 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   gap: 0.85rem;
+  border-radius: 20px;
+  transition: box-shadow 0.25s ease, background-color 0.25s ease;
+}
+
+.controls-toolbar.is-spotlight {
+  padding: 0.75rem;
+  background: var(--primary-soft);
+  box-shadow:
+    0 0 0 2px var(--primary),
+    0 0 28px var(--primary-glow);
 }
 
 .toolbar-top {

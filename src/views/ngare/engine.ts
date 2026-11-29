@@ -2,6 +2,7 @@
    GAME ENGINE — Logic game chính (Ngã Rẽ Cuộc Đời)
    ======================================== */
 import { ALL_ENDINGS } from './data/endings'
+import { unlockSecret } from '@/utils/easter-eggs'
 import { getAssetPrice, INVESTMENT_ASSETS, YEARLY_ACTIONS } from './data/assets'
 import { getTraitById } from './data/traits'
 import {
@@ -681,7 +682,17 @@ export class GameEngine {
     const netWorth = computeNetWorth(this.state)
     const flags = this.state.flags ?? []
 
-    // 5 Kết thúc đặc biệt khi hoàn thành hành trình
+    // Kết thúc đặc biệt khi hoàn thành hành trình
+    if (
+      this.state.careerId === 'programmer' &&
+      this.state.age <= 30 &&
+      s.skill >= 95 &&
+      (this.state.currentLevel.includes('Nhà Sáng Lập') ||
+        this.state.currentLevel.includes('Tech Founder'))
+    ) {
+      unlockSecret('ngare_vibe_founder')
+      return byId('vibe_founder')
+    }
     if (flags.includes('startup_ipo') && netWorth >= 300) {
       return byId('ky_lan_khoi_nghiep')
     }

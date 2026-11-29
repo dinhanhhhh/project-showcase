@@ -140,6 +140,37 @@ export const SONG_PRESETS: readonly SongPreset[] = [
   },
 ]
 
+export const SECRET_SONG_PRESET: SongPreset = {
+  id: 'secret-vibe-anthem',
+  title: '🌟 Vibe Anthem (Ẩn)',
+  difficulty: 'Khó',
+  notes: [
+    'C', 'E', 'G', 'C_HIGH', 'B', 'G', 'A', 'F',
+    'G', 'E', 'D', 'C', 'E', 'G', 'C_HIGH',
+  ],
+}
+
+const SECRET_MOTIFS: ReadonlyArray<{
+  id: 'birthday' | 'butterfly'
+  notes: readonly NotePitchClass[]
+}> = [
+  { id: 'birthday', notes: ['C', 'C', 'D', 'C', 'F', 'E'] },
+  { id: 'butterfly', notes: ['C', 'D', 'E', 'C', 'C', 'D', 'E', 'C'] },
+]
+
+export function detectSecretMelodyTrigger(
+  trail: readonly NotePitchClass[],
+): 'birthday' | 'butterfly' | null {
+  for (const motif of SECRET_MOTIFS) {
+    if (trail.length < motif.notes.length) continue
+    const tail = trail.slice(trail.length - motif.notes.length)
+    if (motif.notes.every((pitch, idx) => tail[idx] === pitch)) {
+      return motif.id
+    }
+  }
+  return null
+}
+
 export function calculateChallengeAccuracy(hits: number, misses: number): number {
   const total = hits + misses
   if (total <= 0) return 100

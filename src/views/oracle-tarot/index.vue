@@ -4,8 +4,9 @@ import { RouterLink } from 'vue-router'
 import { type OracleReadingRecord, type OracleSpreadMode, useOracleTarotStore } from '@/stores/oracleTarot'
 import { copyTextWithFallback } from '@/utils/clipboard'
 import { getDailyDateKey } from '@/utils/daily-seed'
+import { unlockSecret } from '@/utils/easter-eggs'
 import OracleJournalSection from './components/OracleJournalSection.vue'
-import { ORACLE_CARDS, type OracleCard } from './data'
+import { ORACLE_CARDS, THE_DEVELOPER_CARD, type OracleCard } from './data'
 import {
   drawOracleReading,
   formatReadingShareText,
@@ -92,6 +93,18 @@ function performDraw() {
 
   schedule(() => {
     const drawn = drawOracleReading(spreadMode.value, store.includeReversed)
+    if (drawn.some((item) => item.card.id === THE_DEVELOPER_CARD.id)) {
+      unlockSecret('oracle_developer')
+      window.dispatchEvent(
+        new CustomEvent('vibe:secret-effect', {
+          detail: {
+            type: 'party',
+            title: '🪪 Bắt gặp lá ẩn The Developer!',
+            subtitle: 'Ba lá đồng bộ hoàn hảo — vận may dev đang lên đỉnh!',
+          },
+        }),
+      )
+    }
     drawnSlots.value = drawn.map((item) => ({
       slotLabel: item.slotLabel,
       card: item.card,
@@ -136,7 +149,10 @@ function restoreReading(entry: OracleReadingRecord) {
   viewingSavedId.value = entry.id
   const restored: DrawnSlot[] = []
   for (const saved of entry.cards) {
-    const found = ORACLE_CARDS.find((c) => c.id === saved.cardId)
+    const found =
+      saved.cardId === THE_DEVELOPER_CARD.id
+        ? THE_DEVELOPER_CARD
+        : ORACLE_CARDS.find((c) => c.id === saved.cardId)
     if (found) {
       restored.push({
         slotLabel: saved.slotLabel,

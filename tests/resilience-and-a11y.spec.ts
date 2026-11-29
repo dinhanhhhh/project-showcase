@@ -283,6 +283,52 @@ describe('Resilience, Corrupted Storage Hydration, Lifecycle & Accessibility', (
     expect(removeSpy).toHaveBeenCalledWith('keydown', expect.any(Function))
   })
 
+  it('prevents Undo and duplicate win farming after CoTuong match ends', async () => {
+    const pinia = setupCleanPinia()
+    const { useCoTuongStore } = await import('@/stores/coTuong')
+    const store = useCoTuongStore(pinia)
+    store.gameMode = 'vs_bot'
+    store.humanSide = 'red'
+    store.moveHistory = [
+      {
+        moveNumber: 1,
+        side: 'red',
+        from: { file: 1, rank: 7 },
+        to: { file: 4, rank: 7 },
+        piece: { id: 'r-c1', side: 'red', type: 'cannon', position: { file: 4, rank: 7 } },
+        capturedPiece: null,
+        notation: 'Pháo 2 bình 5',
+      },
+    ]
+    store.gameStatus = 'checkmate'
+    store.currentPlayer = 'black'
+    store.matchResultRecorded = true
+    store.stats.wins = 12
+
+    const wrapper = mount(CoTuongView, {
+      global: {
+        plugins: [pinia],
+        stubs: { RouterLink: { template: '<a><slot /></a>' } },
+      },
+    })
+    await nextTick()
+
+    const undoBtn = wrapper
+      .findAll('button')
+      .find((b) => b.text().includes('Đi lại'))
+    expect(undoBtn).toBeDefined()
+    expect(undoBtn!.attributes('disabled')).toBeDefined()
+
+    // Trying 'u' shortcut after match ends must not undo or change wins
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'u' }))
+    await nextTick()
+    expect(store.gameStatus).toBe('checkmate')
+    expect(store.moveHistory).toHaveLength(1)
+    expect(store.stats.wins).toBe(12)
+
+    wrapper.unmount()
+  })
+
   it('mounts and cleanly unmounts NgareView setup screen with trait picker', async () => {
     const pinia = setupCleanPinia()
     const wrapper = mount(NgareView, {

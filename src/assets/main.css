@@ -62,6 +62,27 @@ body {
   background: var(--outline-strong);
 }
 
+/* Retro CRT Secret Theme Scanlines & Pixel Typography */
+html[data-theme='retro'] body {
+  font-family: 'JetBrains Mono', 'Courier New', monospace;
+}
+
+html[data-theme='retro'] body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.22) 0px,
+    rgba(0, 0, 0, 0.22) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  opacity: 0.45;
+}
+
 /* Accessibility: Reduced Motion */
 @media (prefers-reduced-motion: reduce) {
   *,

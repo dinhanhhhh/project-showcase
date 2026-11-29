@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import { useNgareStore } from '@/stores/ngare'
 import { isEditableEventTarget } from '@/utils/keyboard'
 import { useNgareAudio } from './composables/useNgareAudio'
+import { ALL_ENDINGS } from './data/endings'
 import { CHARACTER_TRAITS } from './data/traits'
 import { UNEMPLOYED_TITLE, clampStatValue, computeLifeRecap, computeNetWorth } from './engine'
 import {
@@ -50,8 +52,13 @@ const isMenuOpen = ref(false)
 const isGalleryOpen = ref(false)
 const isSidebarCollapsed = ref(false)
 const previewModalEvent = ref<GameEvent | null>(null)
-const confirmingDeleteSave = ref(false)
-const confirmingRestart = ref(false)
+const pendingConfirmAction = ref<'delete-save' | 'restart' | null>(null)
+const isConfirmDialogOpen = computed({
+  get: () => pendingConfirmAction.value !== null,
+  set: (val: boolean) => {
+    if (!val) pendingConfirmAction.value = null
+  },
+})
 
 const toasts = ref<Array<{ id: number; message: string; type: 'info' | 'positive' | 'negative' }>>([])
 const statDeltas = ref<Partial<Record<string, number>> | null>(null)
@@ -305,33 +312,33 @@ function saveGame() {
 }
 
 function deleteSaveGame() {
-  if (!confirmingDeleteSave.value) {
-    confirmingDeleteSave.value = true
-    showToast('Bấm lại "Xóa Save" trong 4s để xác nhận', 'info')
-    scheduleTimer(() => {
-      confirmingDeleteSave.value = false
-    }, 4000)
-    return
-  }
-  confirmingDeleteSave.value = false
-  ngareStore.resetGame()
-  showToast('Đã xóa dữ liệu ván chơi hiện tại!', 'info')
+  pendingConfirmAction.value = 'delete-save'
 }
 
 function restartGame() {
-  if (currentScreen.value !== 'end' && !confirmingRestart.value) {
-    confirmingRestart.value = true
-    showToast('Bấm lại "Chơi Lại" trong 4s để bắt đầu ván mới', 'info')
-    scheduleTimer(() => {
-      confirmingRestart.value = false
-    }, 4000)
+  if (currentScreen.value !== 'end') {
+    pendingConfirmAction.value = 'restart'
     return
   }
-  confirmingRestart.value = false
+  confirmRestartAction()
+}
+
+function confirmRestartAction() {
+  pendingConfirmAction.value = null
   ngareStore.resetGame()
   currentScreen.value = 'intro'
   currentEvent.value = null
   isMenuOpen.value = false
+}
+
+function handleConfirmAction() {
+  if (pendingConfirmAction.value === 'delete-save') {
+    pendingConfirmAction.value = null
+    ngareStore.resetGame()
+    showToast('Đã xóa dữ liệu ván chơi hiện tại!', 'info')
+  } else if (pendingConfirmAction.value === 'restart') {
+    confirmRestartAction()
+  }
 }
 
 function getMilestoneBadge(text: string): string {
@@ -475,7 +482,7 @@ onUnmounted(() => {
           ← Về Launcher
         </RouterLink>
         <div class="intro-badge">
-          ✨ Phiên bản Nâng cấp · 83 Sự Kiện & 15 Kết Cục
+          ✨ Phiên bản Nâng cấp · 83 Sự Kiện & {{ ALL_ENDINGS.length }} Kết Cục
         </div>
         <h1 class="intro-title">
           Ngã Rẽ Cuộc Đời
@@ -514,7 +521,7 @@ onUnmounted(() => {
               class="btn-ghost"
               @click="isGalleryOpen = true"
             >
-              📚 Kết Cục ({{ ngareStore.unlockedEndings.length }}/15) & Bảng Vàng
+              📚 Kết Cục ({{ ngareStore.unlockedEndings.length }}/{{ ALL_ENDINGS.length }}) & Bảng Vàng
             </button>
             <button
               v-if="hasSavedGame"
@@ -522,7 +529,7 @@ onUnmounted(() => {
               class="btn-danger"
               @click="deleteSaveGame"
             >
-              {{ confirmingDeleteSave ? '⚠️ Bấm lại để xóa save' : '🗑️ Xóa Save' }}
+              🗑️ Xóa Save
             </button>
           </div>
         </div>
@@ -916,7 +923,7 @@ onUnmounted(() => {
           class="btn-danger"
           @click="restartGame"
         >
-          {{ confirmingRestart ? '⚠️ Bấm lại để Chơi Lại' : '🔄 Chơi Lại Từ Đầu' }}
+          🔄 Chơi Lại Từ Đầu
         </button>
         <RouterLink
           to="/"
@@ -948,6 +955,30 @@ onUnmounted(() => {
         {{ toast.message }}
       </div>
     </div>
+
+    <ConfirmDialog
+      v-model="isConfirmDialogOpen"
+      :title="
+        pendingConfirmAction === 'delete-save'
+          ? 'Xác nhận xóa ván chơi đã lưu?'
+          : 'Bắt đầu lại cuộc đời mới từ đầu?'
+      "
+      :description="
+        pendingConfirmAction === 'delete-save'
+          ? 'Ván chơi hiện tại đang lưu trên trình duyệt sẽ bị xóa vĩnh viễn:'
+          : 'Toàn bộ tiến trình năm hiện tại, chỉ số và tài sản của lượt chơi này sẽ bị đặt lại:'
+      "
+      :details="[
+        'Tiến trình tuổi, sự nghiệp và các mối quan hệ hiện tại',
+        'Túi đồ, kỹ năng và tài sản tích lũy trong ván',
+        'Các kết cục & Bảng vàng đã đạt trước đó vẫn được giữ nguyên',
+      ]"
+      :confirm-label="
+        pendingConfirmAction === 'delete-save' ? 'Xác nhận xóa Save' : 'Xác nhận chơi lại'
+      "
+      cancel-label="Quay lại"
+      @confirm="handleConfirmAction"
+    />
   </div>
 </template>
 

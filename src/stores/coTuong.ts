@@ -21,6 +21,7 @@ interface CoTuongState {
   timeControl: TimeControlMinutes
   solvedPuzzleIds: string[]
   gameStatus: GameStatus
+  matchResultRecorded: boolean
   soundEnabled: boolean
   stats: CoTuongStats
 }
@@ -36,6 +37,7 @@ export const useCoTuongStore = defineStore('co-tuong', {
     timeControl: 0,
     solvedPuzzleIds: [],
     gameStatus: 'ongoing',
+    matchResultRecorded: false,
     soundEnabled: true,
     stats: {
       wins: 0,
@@ -50,6 +52,7 @@ export const useCoTuongStore = defineStore('co-tuong', {
       this.currentPlayer = 'red'
       this.moveHistory = []
       this.gameStatus = 'ongoing'
+      this.matchResultRecorded = false
     },
 
     markPuzzleSolved(puzzleId: string) {

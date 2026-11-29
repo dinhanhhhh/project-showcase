@@ -146,9 +146,24 @@ describe('Home launcher', () => {
     clearBtn!.click()
     await nextTick()
     expect(wrapper.emitted('clear-data')).toBeUndefined()
-    expect(clearBtn!.textContent).toContain('Bấm lại để xác nhận')
+    const confirmDialog = document.body.querySelector('[role="alertdialog"]')
+    expect(confirmDialog).not.toBeNull()
+    expect(confirmDialog!.textContent).toContain('Xác nhận đặt lại dữ liệu cá nhân?')
 
+    // Escape closes the centered confirmation alertdialog first without closing SettingsModal
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await nextTick()
+    expect(document.body.querySelector('[role="alertdialog"]')).toBeNull()
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+
+    // Reopen confirmation and confirm permanent reset
     clearBtn!.click()
+    await nextTick()
+    const confirmDeleteBtn = document.body.querySelector(
+      'button.btn-confirm-delete',
+    ) as HTMLButtonElement | null
+    expect(confirmDeleteBtn).not.toBeNull()
+    confirmDeleteBtn!.click()
     await nextTick()
     expect(wrapper.emitted('clear-data')).toHaveLength(1)
 

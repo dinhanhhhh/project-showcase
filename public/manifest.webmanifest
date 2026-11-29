@@ -1,0 +1,18 @@
+{
+  "name": "Vibe Platform — Mini-Apps & Games",
+  "short_name": "Vibe Platform",
+  "description": "Bộ sưu tập 10 mini-app và trò chơi tương tác chạy tức thì offline trên trình duyệt.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#060e20",
+  "theme_color": "#060e20",
+  "lang": "vi",
+  "icons": [
+    {
+      "src": "/icons/vibe-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

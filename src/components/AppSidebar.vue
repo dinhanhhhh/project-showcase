@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { onUnmounted, ref } from 'vue'
 import { VIBE_THEMES, type VibeThemeId } from '@/composables/useHomeSettings'
+import { unlockSecret } from '@/utils/easter-eggs'
 
 interface Props {
   isSidebarCollapsed: boolean
@@ -11,20 +13,60 @@ interface Props {
   totalApps?: number
   favoriteCount?: number
   theme?: VibeThemeId
+  activeSection?: 'home' | 'favorites' | 'categories'
 }
 
 const props = withDefaults(defineProps<Props>(), {
   totalApps: 0,
   favoriteCount: 0,
   theme: 'cosmos',
+  activeSection: 'home',
 })
 
 const emit = defineEmits<{
   (e: 'toggle-sidebar'): void
   (e: 'open-settings'): void
+  (e: 'open-achievements'): void
   (e: 'set-view', view: 'home' | 'favorites' | 'categories'): void
   (e: 'update:theme', val: VibeThemeId): void
 }>()
+
+const logoTapCount = ref(0)
+const isLogoRebel = ref(false)
+let logoResetTimer: ReturnType<typeof setTimeout> | null = null
+let rebelSpinTimer: ReturnType<typeof setTimeout> | null = null
+
+function handleLogoClick() {
+  logoTapCount.value += 1
+  if (logoResetTimer) clearTimeout(logoResetTimer)
+  logoResetTimer = setTimeout(() => {
+    logoTapCount.value = 0
+  }, 2600)
+
+  if (logoTapCount.value >= 7) {
+    logoTapCount.value = 0
+    isLogoRebel.value = true
+    if (rebelSpinTimer) clearTimeout(rebelSpinTimer)
+    rebelSpinTimer = setTimeout(() => {
+      isLogoRebel.value = false
+    }, 1400)
+    unlockSecret('logo_rebel')
+    window.dispatchEvent(
+      new CustomEvent('vibe:secret-effect', {
+        detail: {
+          type: 'party',
+          title: 'Made with ☕ by Trương Đình Anh',
+          subtitle: 'Logo chữ V đã nổi loạn thành công!',
+        },
+      }),
+    )
+  }
+}
+
+onUnmounted(() => {
+  if (logoResetTimer) clearTimeout(logoResetTimer)
+  if (rebelSpinTimer) clearTimeout(rebelSpinTimer)
+})
 
 function openPalette() {
   window.dispatchEvent(new CustomEvent('vibe:open-palette'))
@@ -43,9 +85,16 @@ function cycleTheme() {
     :class="{ collapsed: isSidebarCollapsed }"
   >
     <div class="logo-area">
-      <div class="v-logo">
+      <button
+        type="button"
+        class="v-logo"
+        :class="{ rebel: isLogoRebel }"
+        title="Vibe Platform"
+        aria-label="Vibe Platform Logo"
+        @click="handleLogoClick"
+      >
         <span>V</span>
-      </div>
+      </button>
       <div
         v-if="!isSidebarCollapsed"
         class="v-brand"
@@ -89,7 +138,13 @@ function cycleTheme() {
         type="button"
         class="nav-item"
         aria-label="Trang chủ"
-        :class="{ active: !onlyShowFavorites && selectedCategory === 'all' && !searchQuery }"
+        :class="{
+          active:
+            activeSection !== 'categories' &&
+            !onlyShowFavorites &&
+            selectedCategory === 'all' &&
+            !searchQuery,
+        }"
         :data-tooltip="isSidebarCollapsed ? 'Trang chủ' : undefined"
         @click="emit('set-view', 'home')"
       >
@@ -108,7 +163,10 @@ function cycleTheme() {
         type="button"
         class="nav-item"
         aria-label="Khám phá danh mục"
-        :class="{ active: !onlyShowFavorites && selectedCategory !== 'all' }"
+        :class="{
+          active:
+            !onlyShowFavorites && (activeSection === 'categories' || selectedCategory !== 'all'),
+        }"
         :data-tooltip="isSidebarCollapsed ? 'Khám phá danh mục' : undefined"
         @click="emit('set-view', 'categories')"
       >
@@ -150,6 +208,20 @@ function cycleTheme() {
           v-if="!isSidebarCollapsed"
           class="label"
         >Đổi Theme</span>
+      </button>
+
+      <button
+        type="button"
+        class="nav-item"
+        aria-label="Thành tựu và Hồ sơ"
+        :data-tooltip="isSidebarCollapsed ? 'Thành tựu & Bí mật' : undefined"
+        @click="emit('open-achievements')"
+      >
+        <span class="icon">🏆</span>
+        <span
+          v-if="!isSidebarCollapsed"
+          class="label"
+        >Thành tựu</span>
       </button>
 
       <button
@@ -238,7 +310,7 @@ function cycleTheme() {
   display: flex;
   flex-direction: column;
   padding: 1.6rem 1.2rem;
-  z-index: 10;
+  z-index: 40;
   position: sticky;
   top: 0;
   height: 100dvh;
@@ -267,6 +339,8 @@ function cycleTheme() {
   width: 42px;
   height: 42px;
   flex-shrink: 0;
+  border: none;
+  cursor: pointer;
   background: linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%);
   border-radius: 12px;
   display: flex;
@@ -277,6 +351,17 @@ function cycleTheme() {
   font-size: 1.45rem;
   color: var(--text-inverse);
   box-shadow: 0 8px 20px var(--primary-glow);
+  transition: transform 0.35s ease;
+}
+
+.v-logo.rebel {
+  animation: logoRebelSpin 0.9s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes logoRebelSpin {
+  0% { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(380deg) scale(1.22); }
+  100% { transform: rotate(720deg) scale(1); }
 }
 
 .brand-row {
@@ -486,17 +571,19 @@ function cycleTheme() {
   left: 100%;
   top: 50%;
   transform: translateY(-50%) translateX(8px);
-  padding: 0.45rem 0.75rem;
-  background: var(--bg-elevated);
+  padding: 0.45rem 0.78rem;
+  background: var(--bg-modal);
   border: 1px solid var(--outline-strong);
   border-radius: 8px;
   color: var(--text);
   font-size: 0.78rem;
+  font-weight: 600;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.52);
   white-space: nowrap;
   opacity: 0;
   pointer-events: none;
   transition: var(--transition-fast);
-  z-index: 100;
+  z-index: 250;
 }
 
 [data-tooltip]:hover::before {
